@@ -1,6 +1,8 @@
 package io.legado.app.help.book
 
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.constant.AppLog
@@ -9,6 +11,8 @@ import io.legado.app.data.entities.Book
 import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.domain.model.LocalBookMetricInvalidation
 import io.legado.app.utils.DocumentUtils
+import io.legado.app.utils.FileDoc
+import io.legado.app.utils.RealPathUtil
 import org.koin.core.context.GlobalContext
 import splitties.init.appCtx
 import java.io.File
@@ -49,12 +53,24 @@ object LocalBookArchiveManager {
     }
 
     /** 导入新的本地 TXT 时调用，返回归档后的 URI；未启用、非 TXT 或失败时返回 null。 */
-    fun archiveImportedTxt(source: Uri, fileName: String): Uri? {
+    fun archiveImportedTxt(source: Uri, fileName: String, expectedSize: Long? = null): Uri? {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
         val root = rootDocument() ?: return null
-        val copied = copyToDirectory(source, root, fileName) ?: return null
+        val copied = copyToDirectory(source, root, fileName, expectedSize) ?: return null
         deleteSource(source)
         return copied.uri
+    }
+
+    /**
+     * 外部打开/分享的 TXT：直接复制到归档根目录并返回新 URI，由调用方在入库成功后删除最原始来源。
+     * 已在归档目录内的文件不重复搬运；未启用、非 TXT 或失败时返回 null 让调用方回落原流程。
+     */
+    fun archiveExternalTxt(source: Uri): Uri? {
+        if (!isEnabled() || isUnderArchive(source)) return null
+        val doc = runCatching { FileDoc.fromUri(source, false) }.getOrNull() ?: return null
+        if (!isTxt(doc.name) || doc.size <= 0L) return null
+        val root = rootDocument() ?: return null
+        return copyToDirectory(source, root, doc.name, doc.size)?.uri
     }
 
     /**
@@ -76,11 +92,13 @@ object LocalBookArchiveManager {
             DocumentUtils.createFolderIfNotExist(root, safeDirName) ?: return null
         }
         val source = parseBookUri(book.bookUrl) ?: return null
-        val sourceName = book.originName?.takeIf { it.isNotBlank() }
+        // 只整理已在归档空间内的文件；归档外的 TXT（如「小说」目录）改分类时不搬动、不删源
+        if (!isUnderArchive(source)) return null
+        val sourceName = book.originName.takeIf { it.isNotBlank() }
             ?: DocumentFile.fromSingleUri(appCtx, source)?.name
             ?: source.lastPathSegment.orEmpty()
         if (sourceName.isBlank()) return null
-        if (isUnderArchive(source) && isSameDirectory(source, targetDir)) return null
+        if (isSameDirectory(source, targetDir)) return null
 
         val copied = copyToDirectory(source, targetDir, sourceName) ?: return null
         val oldBook = book.copy()
@@ -99,6 +117,7 @@ object LocalBookArchiveManager {
         oldBook.removeLocalUriCache()
         newBook.removeLocalUriCache()
         LocalBookMetricInvalidation.notifyChanged(newBook.bookUrl)
+        // 旧文件仍在归档树内，删除走 SAF；删除失败只留日志，书籍已指向新副本，不影响阅读
         deleteSource(source)
         return newBook
     }
@@ -118,7 +137,8 @@ object LocalBookArchiveManager {
     private fun isSameDirectory(source: Uri, targetDir: DocumentFile): Boolean {
         val sourceDocId = runCatching { DocumentsContract.getDocumentId(source) }.getOrNull() ?: return false
         val targetDocId = runCatching { DocumentsContract.getDocumentId(targetDir.uri) }.getOrNull() ?: return false
-        return sourceDocId.substringBeforeLast('/', "") == targetDocId.substringBeforeLast('/', "")
+        // sourceDocId 是「目录/文件名」，targetDocId 是目标目录本身；必须比较同一层级
+        return sourceDocId.substringBeforeLast('/', "") == targetDocId
     }
 
     private fun isTxt(fileName: String?): Boolean = fileName?.endsWith(".txt", ignoreCase = true) == true
@@ -126,7 +146,12 @@ object LocalBookArchiveManager {
     private fun sanitizeDirName(name: String): String =
         name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(60)
 
-    private fun copyToDirectory(source: Uri, targetDir: DocumentFile, desiredName: String): DocumentFile? {
+    private fun copyToDirectory(
+        source: Uri,
+        targetDir: DocumentFile,
+        desiredName: String,
+        expectedSize: Long? = null,
+    ): DocumentFile? {
         return runCatching {
             val name = uniqueFileName(targetDir, desiredName)
             val mime = if (isTxt(name)) "text/plain" else "application/octet-stream"
@@ -146,9 +171,9 @@ object LocalBookArchiveManager {
                 dest.delete()
                 throw error
             }
-            if (copied <= 0L) {
+            if (copied <= 0L || (expectedSize != null && copied != expectedSize)) {
                 dest.delete()
-                error("Archived file is empty: $name")
+                error("Archived file size mismatch: $name ($copied != $expectedSize)")
             }
             dest
         }.onFailure {
@@ -169,18 +194,47 @@ object LocalBookArchiveManager {
         }
     }
 
-    private fun deleteSource(source: Uri) {
-        runCatching {
-            val deleted = if (source.scheme == "content") {
-                DocumentFile.fromSingleUri(appCtx, source)?.delete() == true
+    /**
+     * 外部打开的 TXT 是否需要“所有文件访问权限”才能删除源文件：
+     * 仅当归档已启用、来源是只读授权的 content URI 且不在归档空间内时才需要。
+     */
+    fun needsAllFilesAccessFor(source: Uri): Boolean {
+        if (!isEnabled() || source.scheme != "content") return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        if (isUnderArchive(source) || Environment.isExternalStorageManager()) return false
+        if (!isTxt(Uri.decode(source.toString()))) return false
+        return runCatching {
+            DocumentFile.fromSingleUri(appCtx, source)?.canWrite() != true
+        }.getOrDefault(true)
+    }
+
+    /**
+     * 删除源文件（剪切语义）。按顺序尝试：
+     * 1. SAF 删除（来源授予写权限，或位于已授权归档树内）；
+     * 2. 解析真实路径后按文件删除（需要系统“所有文件访问权限”）。
+     * 返回是否确认删除成功；只读来源拿不到写权限且无全文件权限时返回 false，由调用方提示用户。
+     */
+    fun deleteSource(source: Uri): Boolean {
+        return runCatching {
+            if (source.scheme == "content") {
+                if (DocumentFile.fromSingleUri(appCtx, source)?.delete() == true) return true
+                val path = RealPathUtil.getPath(appCtx, source)
+                if (!path.isNullOrBlank()) {
+                    val file = File(path)
+                    if (file.exists() && file.delete()) return true
+                }
+                false
             } else {
-                File(source.path.orEmpty()).delete()
+                val path = source.path.orEmpty()
+                path.isNotEmpty() && File(path).delete()
             }
+        }.getOrElse { error ->
+            AppLog.put("LocalBookArchive source delete failed: $source\n${error.localizedMessage}", error)
+            false
+        }.also { deleted ->
             if (!deleted) {
-                AppLog.put("LocalBookArchive source delete failed: $source")
+                AppLog.put("LocalBookArchive source delete failed (no permission): $source")
             }
-        }.onFailure {
-            AppLog.put("LocalBookArchive source delete failed: $source\n${it.localizedMessage}", it)
         }
     }
 }

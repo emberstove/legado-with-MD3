@@ -21,6 +21,7 @@ import io.legado.app.base.BaseComposeActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.feature.rss.source.RssSourceImportDialog
+import io.legado.app.help.book.LocalBookArchiveManager
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.ui.main.MainIntent
 import io.legado.app.exception.InvalidBooksDirException
@@ -226,16 +227,69 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
     }
 
     private fun importBook(uri: Uri) {
-        if (uri.isContentScheme()) {
-            val treeUriStr = otherSettingsGateway.currentSettings.defaultBookTreeUri
-            if (treeUriStr.isNullOrEmpty()) {
-                pendingImportUri = uri
-                showSelectDirFlow.value = true
-            } else {
-                importBook(Uri.parse(treeUriStr), uri)
+        // 只读来源（如文件管理器“用其他应用打开”）无法通过 SAF 删除源文件，
+        // 需要“所有文件访问权限”才能按真实路径完成剪切；授权后继续原流程。
+        if (LocalBookArchiveManager.needsAllFilesAccessFor(uri)) {
+            PermissionsCompat.Builder()
+                .addPermissions(*Permissions.Group.STORAGE)
+                .rationale(R.string.txt_archive_permission_rationale)
+                .onGranted { importBookWithArchive(uri) }
+                .onDenied { importBookWithArchive(uri) }
+                .request()
+            return
+        }
+        importBookWithArchive(uri)
+    }
+
+    private fun importBookWithArchive(uri: Uri) {
+        lifecycleScope.launch {
+            val archivedUri = withContext(IO) {
+                runCatching { LocalBookArchiveManager.archiveExternalTxt(uri) }.getOrNull()
             }
-        } else {
-            importBook(null, uri)
+            if (archivedUri != null) {
+                importArchivedTxt(uri, archivedUri)
+                return@launch
+            }
+            if (uri.isContentScheme()) {
+                val treeUriStr = otherSettingsGateway.currentSettings.defaultBookTreeUri
+                if (treeUriStr.isNullOrEmpty()) {
+                    pendingImportUri = uri
+                    showSelectDirFlow.value = true
+                } else {
+                    importBook(Uri.parse(treeUriStr), uri)
+                }
+            } else {
+                importBook(null, uri)
+            }
+        }
+    }
+
+    /** 归档副本已生成：先入库，再删除最原始来源；入库失败则清理归档副本并保留源文件。 */
+    private fun importArchivedTxt(source: Uri, archivedUri: Uri) {
+        lifecycleScope.launch {
+            var sourceDeleted = false
+            runCatching {
+                withContext(IO) {
+                    try {
+                        viewModel.importBook(archivedUri)
+                    } catch (error: Throwable) {
+                        DocumentFile.fromSingleUri(this@FileAssociationActivity, archivedUri)?.delete()
+                        throw error
+                    }
+                    sourceDeleted = LocalBookArchiveManager.deleteSource(source)
+                }
+            }.onSuccess {
+                if (!sourceDeleted) {
+                    toastOnUi("已复制到归档目录，但未能删除源文件。请在系统设置中为「阅读」开启“所有文件访问权限”。")
+                }
+            }.onFailure {
+                val msg = "归档导入 TXT 失败\n${it.localizedMessage}"
+                AppLog.put(msg, it)
+                toastOnUi(msg)
+                handler.postDelayed(2000) {
+                    finish()
+                }
+            }
         }
     }
 

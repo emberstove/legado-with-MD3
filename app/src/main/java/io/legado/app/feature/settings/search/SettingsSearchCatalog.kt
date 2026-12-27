@@ -128,6 +128,8 @@ object SettingsSearchCatalog {
         SettingsSearchItem("other.pt_auto_refresh", SettingsSearchPage.Other, R.string.pt_auto_refresh, groupIndex = 0, groupTitleRes = R.string.main_activity, descriptionRes = R.string.ps_auto_refresh),
         SettingsSearchItem("other.pt_default_read", SettingsSearchPage.Other, R.string.pt_default_read, groupIndex = 0, groupTitleRes = R.string.main_activity, descriptionRes = R.string.ps_default_read),
         SettingsSearchItem("other.book_tree_uri_t", SettingsSearchPage.Other, R.string.book_tree_uri_t, groupIndex = 0, groupTitleRes = R.string.read),
+        SettingsSearchItem("other.txt_archive_enabled_t", SettingsSearchPage.Other, R.string.txt_archive_enabled_t, groupIndex = 0, groupTitleRes = R.string.read, descriptionRes = R.string.txt_archive_enabled_s),
+        SettingsSearchItem("other.txt_archive_tree_uri_t", SettingsSearchPage.Other, R.string.txt_archive_tree_uri_t, groupIndex = 0, groupTitleRes = R.string.read),
         SettingsSearchItem("other.anti_alias", SettingsSearchPage.Other, R.string.anti_alias, groupIndex = 0, groupTitleRes = R.string.read, descriptionRes = R.string.pref_anti_alias_summary),
         SettingsSearchItem("other.replace_enable_default_t", SettingsSearchPage.Other, R.string.replace_enable_default_t, groupIndex = 0, groupTitleRes = R.string.read, descriptionRes = R.string.replace_enable_default_s),
         SettingsSearchItem("other.media_button_on_exit_title", SettingsSearchPage.Other, R.string.media_button_on_exit_title, groupIndex = 0, groupTitleRes = R.string.read, descriptionRes = R.string.media_button_on_exit_summary),

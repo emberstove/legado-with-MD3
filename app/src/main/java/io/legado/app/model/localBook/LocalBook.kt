@@ -317,7 +317,7 @@ object LocalBook {
     ): Book {
         if (rawInput.size == 0L) throw EmptyFileException("Unexpected empty File")
         val input = if (newExport == null && !comicArchive) {
-            LocalBookArchiveManager.archiveImportedTxt(rawInput.uri, rawInput.name)?.let {
+            LocalBookArchiveManager.archiveImportedTxt(rawInput.uri, rawInput.name, rawInput.size)?.let {
                 FileDoc.fromUri(it, false)
             } ?: rawInput
         } else {
