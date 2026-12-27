@@ -1391,7 +1391,8 @@ class ReadBookViewModel(
             is ReadBookIntent.ReadAloudPrevChapter -> readAloudDelegate.prevChapter()
             is ReadBookIntent.ReadAloudNextChapter -> readAloudDelegate.nextChapter()
             ReadBookIntent.BackToSpeakingPosition -> readAloudDelegate.backToSpeakingPosition()
-            ReadBookIntent.ReadAloudFromHere -> ReadBook.readAloud()
+            ReadBookIntent.ReadAloudFromHere ->
+                _effects.tryEmit(ReadBookEffect.ReadAloudFromVisibleStart)
             is ReadBookIntent.SetReadAloudTtsTimer -> readAloudDelegate.setTtsTimer(intent.value)
             is ReadBookIntent.SetReadAloudTimerMode ->
                 readAloudDelegate.setTimerMode(ReadAloudTimerMode.fromStorage(intent.value))

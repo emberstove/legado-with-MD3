@@ -1223,6 +1223,8 @@ sealed interface ReadBookEffect {
 
     // Read aloud / auto page
     data object ToggleReadAloud : ReadBookEffect
+    /** 从当前屏幕可见的第一行正文起播，供「从此处朗读」胶囊使用。 */
+    data object ReadAloudFromVisibleStart : ReadBookEffect
     data object ToggleAutoPage : ReadBookEffect
     data object StopAutoPage : ReadBookEffect
 
