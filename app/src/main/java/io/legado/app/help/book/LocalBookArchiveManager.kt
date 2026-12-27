@@ -8,20 +8,17 @@ import android.provider.DocumentsContract
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.constant.AppLog
-import io.legado.app.data.appDb
-import io.legado.app.data.entities.Book
 import io.legado.app.domain.gateway.ImportBookSettingsGateway
-import io.legado.app.domain.model.LocalBookMetricInvalidation
-import io.legado.app.utils.DocumentUtils
 import io.legado.app.utils.FileDoc
 import org.koin.core.context.GlobalContext
 import splitties.init.appCtx
 import java.io.File
 
 /**
- * 本地 TXT 归档：导入时移入用户指定的 SAF 目录，改分组时移入与分类同名的子目录。
+ * 本地 TXT 归档：导入时移入用户指定的 SAF 归档目录（单层根目录，不再按分类建子文件夹）。
  *
- * 移动语义为「先复制到目标、再删除源文件」：复制成功即把书籍主键重绑定到新 URI，
+ * 归档后分类只保存在书籍的 group 字段中，改分组不移动文件、不改 bookUrl。
+ * 剪切语义为「先复制到归档目录、再删除源文件」：复制并校验成功即把书籍主键重绑定到新 URI，
  * 删除源失败只记日志，不影响阅读；复制失败则源文件和已有书籍记录均保持不变。
  */
 object LocalBookArchiveManager {
@@ -30,8 +27,6 @@ object LocalBookArchiveManager {
     private const val AUTHORITY_EXTERNAL_STORAGE = "com.android.externalstorage.documents"
     private const val AUTHORITY_DOWNLOADS = "com.android.providers.downloads.documents"
     private const val AUTHORITY_MEDIA = "com.android.providers.media.documents"
-    private const val FOLDER_UNCATEGORIZED = "未分类"
-    private const val FOLDER_MULTI_GROUP = "多分类"
 
     /** 删除源文件的结果，便于调用方区分「权限不足」与「来源只是其他应用的只读共享副本」。 */
     enum class DeleteOutcome {
@@ -61,7 +56,7 @@ object LocalBookArchiveManager {
         }.getOrNull()
     }
 
-    /** 判断某个 URI 是否已位于归档空间内（含根目录本身及其子目录）。 */
+    /** 判断某个 URI 是否已位于归档空间内（含归档根目录及其下任何子目录）。 */
     private fun isUnderArchive(uri: Uri): Boolean {
         val root = rootUri() ?: return false
         if (root.authority != uri.authority) return false
@@ -70,16 +65,10 @@ object LocalBookArchiveManager {
         return docId == rootDocId || docId.startsWith("$rootDocId/")
     }
 
-    /** 导入新 TXT 时先放入「未分类」文件夹；创建失败则退回归档根目录。 */
-    private fun uncategorizedDir(): DocumentFile? {
-        val root = rootDocument() ?: return null
-        return DocumentUtils.createFolderIfNotExist(root, FOLDER_UNCATEGORIZED) ?: root
-    }
-
     /** 导入新的本地 TXT 时调用，返回归档后的 URI；未启用、非 TXT 或失败时返回 null。 */
     fun archiveImportedTxt(source: Uri, fileName: String, expectedSize: Long? = null): Uri? {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
-        val dir = uncategorizedDir() ?: return null
+        val dir = rootDocument() ?: return null
         val copied = copyToDirectory(source, dir, fileName, expectedSize) ?: return null
         deleteSource(source, expectedSize)
         return copied.uri
@@ -93,55 +82,8 @@ object LocalBookArchiveManager {
         if (!isEnabled() || isUnderArchive(source)) return null
         val doc = runCatching { FileDoc.fromUri(source, false) }.getOrNull() ?: return null
         if (!isTxt(doc.name) || doc.size <= 0L) return null
-        val dir = uncategorizedDir() ?: return null
+        val dir = rootDocument() ?: return null
         return copyToDirectory(source, dir, doc.name, doc.size)?.uri
-    }
-
-    /**
-     * 改分组时把本地 TXT 移入与分类同名的子目录，并完成 bookUrl 重绑定。
-     * 目标分组为 0（未分组）或分类名为空时移回归档根目录。
-     */
-    fun relocateBookToGroup(book: Book, targetGroupId: Long): Book? {
-        if (!isEnabled() || !book.isLocal || !isTxt(book.originName)) return null
-        val root = rootDocument() ?: return null
-        val folderName = categoryFolderName(targetGroupId)
-        val targetDir = DocumentUtils.createFolderIfNotExist(root, sanitizeDirName(folderName)) ?: return null
-        val source = parseBookUri(book.bookUrl) ?: return null
-        // 只整理已在归档空间内的文件；归档外的 TXT（如「小说」目录）改分类时不搬动、不删源
-        if (!isUnderArchive(source)) return null
-        val sourceName = book.originName.takeIf { it.isNotBlank() }
-            ?: DocumentFile.fromSingleUri(appCtx, source)?.name
-            ?: source.lastPathSegment.orEmpty()
-        if (sourceName.isBlank()) return null
-        if (isSameDirectory(source, targetDir)) return null
-
-        val copied = copyToDirectory(source, targetDir, sourceName) ?: return null
-        val oldBook = book.copy()
-        val newBook = oldBook.copy(
-            bookUrl = copied.uri.toString(),
-            originName = copied.name ?: sourceName,
-            group = targetGroupId,
-            latestChapterTime = 0L,
-        )
-        appDb.runInTransaction {
-            // 主键迁移后旧目录的正文偏移对新文件没有意义，必须重新解析目录
-            appDb.bookChapterDao.delByBook(oldBook.bookUrl)
-            appDb.bookDao.replace(oldBook, newBook)
-            BookHelp.updateCacheFolder(oldBook, newBook)
-        }
-        oldBook.removeLocalUriCache()
-        newBook.removeLocalUriCache()
-        LocalBookMetricInvalidation.notifyChanged(newBook.bookUrl)
-        // 旧文件仍在归档树内，删除走 SAF；删除失败只留日志，书籍已指向新副本，不影响阅读
-        deleteSource(source)
-        return newBook
-    }
-
-    /** 按 bookUrl 查找书籍并重绑定；返回 true 表示已完成移动和归档目录写入。 */
-    fun relocateByBookUrl(bookUrl: String, targetGroupId: Long): Boolean {
-        if (!isEnabled()) return false
-        val book = appDb.bookDao.getBook(bookUrl) ?: return false
-        return relocateBookToGroup(book, targetGroupId) != null
     }
 
     private fun parseBookUri(bookUrl: String): Uri? = runCatching {
@@ -149,33 +91,7 @@ object LocalBookArchiveManager {
         else Uri.fromFile(File(bookUrl))
     }.getOrNull()
 
-    private fun isSameDirectory(source: Uri, targetDir: DocumentFile): Boolean {
-        val sourceDocId = runCatching { DocumentsContract.getDocumentId(source) }.getOrNull() ?: return false
-        val targetDocId = runCatching { DocumentsContract.getDocumentId(targetDir.uri) }.getOrNull() ?: return false
-        // sourceDocId 是「目录/文件名」，targetDocId 是目标目录本身；必须比较同一层级
-        return sourceDocId.substringBeforeLast('/', "") == targetDocId
-    }
-
-    /**
-     * 根据分组位掩码解析归档子目录名：
-     * 未加入任何分类 -> 未分类；仍有效的分类恰好一个 -> 该分类名；两个及以上 -> 多分类。
-     * 已删除分类残留的无效位会被忽略。
-     */
-    private fun categoryFolderName(groupMask: Long): String {
-        if (groupMask == 0L) return FOLDER_UNCATEGORIZED
-        val groups = runCatching { appDb.bookGroupDao.all }.getOrNull().orEmpty()
-        val matched = groups.filter { it.groupId > 0 && (groupMask and it.groupId) != 0L }
-        return when {
-            matched.isEmpty() -> FOLDER_UNCATEGORIZED
-            matched.size == 1 -> matched.first().groupName.trim().ifEmpty { FOLDER_UNCATEGORIZED }
-            else -> FOLDER_MULTI_GROUP
-        }
-    }
-
     private fun isTxt(fileName: String?): Boolean = fileName?.endsWith(".txt", ignoreCase = true) == true
-
-    private fun sanitizeDirName(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(60)
 
     private fun copyToDirectory(
         source: Uri,
