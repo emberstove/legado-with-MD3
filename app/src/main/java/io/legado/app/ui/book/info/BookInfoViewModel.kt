@@ -51,6 +51,7 @@ import io.legado.app.domain.usecase.ResolveBookshelfConflictUseCase
 import io.legado.app.exception.NoBooksDirException
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.LocalBookArchiveManager
 import io.legado.app.help.book.addType
 import io.legado.app.help.book.getDisplayTagList
 import io.legado.app.help.book.getExportFileName
@@ -1457,12 +1458,14 @@ class BookInfoViewModel(
 
     private fun updateGroup(groupId: Long) {
         currentBook?.let { book ->
-            book.group = groupId
+            val relocated = LocalBookArchiveManager.relocateBookToGroup(book, groupId)
+            val effectiveBook = relocated ?: book.also { it.group = groupId }
+            currentBook = effectiveBook
             currentGroupNames = null
             currentHasCustomGroup = false
-            refreshMeta(book)
+            refreshMeta(effectiveBook)
             if (inBookshelf) {
-                saveBook(book)
+                saveBook(effectiveBook)
             } else if (groupId > 0) {
                 addToBookshelf()
             } else {

@@ -16,6 +16,8 @@ data class OtherConfigUiState(
     val defaultToRead: Boolean = false,
 
     val defaultBookTreeUri: String? = null,
+    val txtArchiveEnabled: Boolean = false,
+    val txtArchiveTreeUri: String? = null,
     val antiAlias: Boolean = false,
     val replaceEnableDefault: Boolean = true,
     val mediaButtonOnExit: Boolean = true,
@@ -72,6 +74,7 @@ data class OtherConfigMessage(
 
 sealed interface OtherConfigOverlay {
     data object FilePicker : OtherConfigOverlay
+    data object TxtArchiveFilePicker : OtherConfigOverlay
     data object DirectLinkUpload : OtherConfigOverlay
     data object ClearWebViewConfirmation : OtherConfigOverlay
     data object BatteryOptimizationGuide : OtherConfigOverlay
@@ -88,6 +91,9 @@ sealed interface OtherConfigIntent {
     data class DefaultToReadChanged(val value: Boolean) : OtherConfigIntent
 
     data class DefaultBookTreeUriChanged(val value: String?) : OtherConfigIntent
+    data class TxtArchiveEnabledChanged(val value: Boolean) : OtherConfigIntent
+    data class TxtArchiveTreeUriChanged(val value: String?) : OtherConfigIntent
+    data object RequestTxtArchiveDirectory : OtherConfigIntent
     data class AntiAliasChanged(val value: Boolean) : OtherConfigIntent
     data class ReplaceEnableDefaultChanged(val value: Boolean) : OtherConfigIntent
     data class MediaButtonOnExitChanged(val value: Boolean) : OtherConfigIntent
@@ -125,6 +131,7 @@ sealed interface OtherConfigIntent {
 sealed interface OtherConfigEffect {
 
     data object OpenSystemDirectory : OtherConfigEffect
+    data object OpenTxtArchiveSystemDirectory : OtherConfigEffect
     data object RestartWebService : OtherConfigEffect
     data object RestartApp : OtherConfigEffect
 }

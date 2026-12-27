@@ -2687,6 +2687,9 @@ class ReadBookController(
 
             // ── Phase 4: Activity-dependent effects ──
             is ReadBookEffect.ToggleReadAloud -> onToggleReadAloud?.invoke() ?: toggleReadAloud()
+            is ReadBookEffect.ReadAloudFromVisibleStart -> {
+                if (!readAloudFromComposeVisibleStart()) ReadBook.readAloud()
+            }
             is ReadBookEffect.ToggleAutoPage -> onToggleAutoPage?.invoke() ?: toggleAutoPage()
             is ReadBookEffect.StopAutoPage -> onStopAutoPage?.invoke() ?: stopAutoPage()
             is ReadBookEffect.TextActionAloudPosition -> {
@@ -2847,7 +2850,10 @@ class ReadBookController(
             }
 
             BaseReadAloudService.pause -> {
-                val restartFromVisibleStart = pageChanged && readAloudFromComposeVisibleStart()
+                // 滚动模式下同一页内可连续滚动多段而不触发 pageChanged，
+                // 暂停后恢复若仍按旧的朗读断点继续，会落在可见首行之前若干段。
+                val restartFromVisibleStart =
+                    (pageChanged || ReadBook.isScroll) && readAloudFromComposeVisibleStart()
                 pageChanged = false
                 if (!restartFromVisibleStart) ReadAloud.resume(activity)
             }

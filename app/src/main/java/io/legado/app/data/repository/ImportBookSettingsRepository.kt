@@ -7,6 +7,7 @@ import io.legado.app.domain.model.settings.ImportBookSettings
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.compatDsInt
 import io.legado.app.help.config.compatDsLong
+import io.legado.app.help.config.compatDsBoolean
 import io.legado.app.help.config.compatDsString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +35,8 @@ internal fun Preferences.toImportBookSettings() = ImportBookSettings(
     bookImportFileName = compatDsString(PreferKey.bookImportFileName),
     localBookImportSort = compatDsInt(PreferKey.localBookImportSort) ?: 0,
     remoteServerId = compatDsLong(PreferKey.remoteServerId) ?: 0L,
+    txtArchiveTreeUri = compatDsString(PreferKey.txtArchiveTreeUri),
+    txtArchiveEnabled = compatDsBoolean(PreferKey.txtArchiveEnabled) ?: false,
 )
 
 internal fun ImportBookSettings.toPrefMap(): Map<String, Any?> = mapOf(
@@ -41,4 +44,6 @@ internal fun ImportBookSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.bookImportFileName to bookImportFileName,
     PreferKey.localBookImportSort to localBookImportSort,
     PreferKey.remoteServerId to remoteServerId,
+    PreferKey.txtArchiveTreeUri to txtArchiveTreeUri,
+    PreferKey.txtArchiveEnabled to txtArchiveEnabled,
 )

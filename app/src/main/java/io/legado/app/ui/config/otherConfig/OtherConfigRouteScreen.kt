@@ -52,10 +52,21 @@ fun OtherConfigRouteScreen(
         }
     }
 
+    val selectTxtArchiveDocTree = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let {
+            it.takePersistablePermissionSafely(context)
+            viewModel.onIntent(OtherConfigIntent.TxtArchiveTreeUriChanged(it.toString()))
+            viewModel.onIntent(OtherConfigIntent.TxtArchiveEnabledChanged(true))
+        }
+    }
+
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 OtherConfigEffect.OpenSystemDirectory -> selectDocTree.launch(null)
+                OtherConfigEffect.OpenTxtArchiveSystemDirectory -> selectTxtArchiveDocTree.launch(null)
                 OtherConfigEffect.RestartWebService -> {
                     if (WebService.isRun) {
                         WebService.stop(context)
@@ -93,6 +104,15 @@ fun OtherConfigRouteScreen(
         onSelectSysDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestSystemDirectory)
+        },
+    )
+
+    FilePickerSheet(
+        show = state.activeOverlay == OtherConfigOverlay.TxtArchiveFilePicker,
+        onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
+        onSelectSysDir = {
+            viewModel.onIntent(OtherConfigIntent.DismissOverlay)
+            viewModel.onIntent(OtherConfigIntent.RequestTxtArchiveDirectory)
         },
     )
 

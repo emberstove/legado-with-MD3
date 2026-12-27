@@ -9,6 +9,7 @@ import io.legado.app.domain.gateway.AppLocaleGateway
 import io.legado.app.domain.gateway.DirectLinkRule
 import io.legado.app.domain.gateway.DirectLinkSettingsGateway
 import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
+import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.domain.gateway.OtherConfigSystemGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
@@ -29,6 +30,7 @@ class OtherConfigViewModel(
     private val otherSettingsGateway: OtherSettingsGateway,
     private val downloadCacheSettingsGateway: DownloadCacheSettingsGateway,
     private val directLinkSettingsGateway: DirectLinkSettingsGateway,
+    private val importBookSettingsGateway: ImportBookSettingsGateway,
     private val systemGateway: OtherConfigSystemGateway,
     initialState: OtherConfigUiState = OtherConfigUiState(),
 ) : ViewModel() {
@@ -39,6 +41,8 @@ class OtherConfigViewModel(
 
     private val _uiState = MutableStateFlow(
         otherSettingsGateway.currentSettings.toUiState(initialState).copy(
+            txtArchiveEnabled = importBookSettingsGateway.currentSettings.txtArchiveEnabled,
+            txtArchiveTreeUri = importBookSettingsGateway.currentSettings.txtArchiveTreeUri,
             mediaButtonOnExit = readAloudSettingsGateway.currentSettings.mediaButtonOnExit,
             readAloudByMediaButton =
                 readAloudSettingsGateway.currentSettings.readAloudByMediaButton,
@@ -60,6 +64,16 @@ class OtherConfigViewModel(
         viewModelScope.launch {
             otherSettingsGateway.settings.collect { settings ->
                 _uiState.update { settings.toUiState(it) }
+            }
+        }
+        viewModelScope.launch {
+            importBookSettingsGateway.settings.collect { settings ->
+                _uiState.update {
+                    it.copy(
+                        txtArchiveEnabled = settings.txtArchiveEnabled,
+                        txtArchiveTreeUri = settings.txtArchiveTreeUri,
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -96,6 +110,12 @@ class OtherConfigViewModel(
                 updateOtherSetting { it.copy(defaultToRead = intent.value) }
             is OtherConfigIntent.DefaultBookTreeUriChanged ->
                 updateOtherSetting { it.copy(defaultBookTreeUri = intent.value) }
+            is OtherConfigIntent.TxtArchiveEnabledChanged ->
+                updateImportBookSetting { it.copy(txtArchiveEnabled = intent.value) }
+            is OtherConfigIntent.TxtArchiveTreeUriChanged ->
+                updateImportBookSetting { it.copy(txtArchiveTreeUri = intent.value) }
+            OtherConfigIntent.RequestTxtArchiveDirectory ->
+                _effects.tryEmit(OtherConfigEffect.OpenTxtArchiveSystemDirectory)
             is OtherConfigIntent.AntiAliasChanged ->
                 updateOtherSetting { it.copy(antiAlias = intent.value) }
             is OtherConfigIntent.ReplaceEnableDefaultChanged ->
@@ -188,6 +208,16 @@ class OtherConfigViewModel(
                 .onFailure { error ->
                     showMessage(error.message ?: error.javaClass.simpleName)
                 }
+        }
+    }
+
+    private fun updateImportBookSetting(
+        transform: (io.legado.app.domain.model.settings.ImportBookSettings) ->
+        io.legado.app.domain.model.settings.ImportBookSettings,
+    ) {
+        viewModelScope.launch {
+            runCatching { importBookSettingsGateway.update(transform) }
+                .onFailure { showMessage(it.localizedMessage ?: "设置失败") }
         }
     }
 

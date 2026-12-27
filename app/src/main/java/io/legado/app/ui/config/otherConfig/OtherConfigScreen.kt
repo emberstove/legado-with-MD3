@@ -133,6 +133,27 @@ fun OtherConfigScreen(
                     )
                 }
 
+                SearchableSetting("other.txt_archive_enabled_t") {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.txt_archive_enabled_t),
+                        description = stringResource(R.string.txt_archive_enabled_s),
+                        checked = state.txtArchiveEnabled,
+                        onCheckedChange = { onIntent(OtherConfigIntent.TxtArchiveEnabledChanged(it)) }
+                    )
+                }
+
+                SearchableSetting("other.txt_archive_tree_uri_t") {
+                    ClickableSettingItem(
+                        title = stringResource(R.string.txt_archive_tree_uri_t),
+                        description = state.txtArchiveTreeUri,
+                        onClick = {
+                            onIntent(
+                                OtherConfigIntent.ShowOverlay(OtherConfigOverlay.TxtArchiveFilePicker)
+                            )
+                        }
+                    )
+                }
+
                 SearchableSetting("other.anti_alias") {
                     SwitchSettingItem(
                         title = stringResource(R.string.anti_alias),

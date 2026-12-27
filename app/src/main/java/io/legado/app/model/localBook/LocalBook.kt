@@ -32,6 +32,7 @@ import io.legado.app.help.book.canSafelyRebindTo
 import io.legado.app.help.book.getArchiveUri
 import io.legado.app.help.book.getLocalUri
 import io.legado.app.help.book.getRemoteUrl
+import io.legado.app.help.book.LocalBookArchiveManager
 import io.legado.app.help.book.isArchive
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isLocalManga
@@ -310,11 +311,18 @@ object LocalBook {
     )
 
     private fun importSingleFile(
-        input: FileDoc,
+        rawInput: FileDoc,
         comicArchive: Boolean = false,
         newExport: NewExport? = null,
     ): Book {
-        if (input.size == 0L) throw EmptyFileException("Unexpected empty File")
+        if (rawInput.size == 0L) throw EmptyFileException("Unexpected empty File")
+        val input = if (newExport == null && !comicArchive) {
+            LocalBookArchiveManager.archiveImportedTxt(rawInput.uri, rawInput.name)?.let {
+                FileDoc.fromUri(it, false)
+            } ?: rawInput
+        } else {
+            rawInput
+        }
         val (fileName, _, _, updateTime) = input
         val bookUrl = input.toString()
         val type = if (comicArchive) {

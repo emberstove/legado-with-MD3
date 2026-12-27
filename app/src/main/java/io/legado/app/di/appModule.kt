@@ -668,6 +668,7 @@ val appModule = module {
             otherSettingsGateway = get(),
             downloadCacheSettingsGateway = get(),
             directLinkSettingsGateway = get(),
+            importBookSettingsGateway = get(),
             systemGateway = get(),
         )
     }

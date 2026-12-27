@@ -159,6 +159,8 @@ object PreferKey {
     const val readUrlOpenInBrowser = "readUrlInBrowser"
     const val defaultBookTreeUri = "defaultBookTreeUri"
     const val importBookPath = "importBookPath"
+    const val txtArchiveTreeUri = "txtArchiveTreeUri"
+    const val txtArchiveEnabled = "txtArchiveEnabled"
     const val uploadRule = "uploadRule"
     const val tocUiUseReplace = "tocUiUseReplace"
     const val tocCountWords = "tocCountWords"
