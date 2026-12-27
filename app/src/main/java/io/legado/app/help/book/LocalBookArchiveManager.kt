@@ -1,9 +1,11 @@
 package io.legado.app.help.book
 
+import android.content.ContentUris
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
@@ -12,7 +14,6 @@ import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.domain.model.LocalBookMetricInvalidation
 import io.legado.app.utils.DocumentUtils
 import io.legado.app.utils.FileDoc
-import io.legado.app.utils.RealPathUtil
 import org.koin.core.context.GlobalContext
 import splitties.init.appCtx
 import java.io.File
@@ -24,6 +25,21 @@ import java.io.File
  * 删除源失败只记日志，不影响阅读；复制失败则源文件和已有书籍记录均保持不变。
  */
 object LocalBookArchiveManager {
+
+    private const val TAG = "LocalBookArchive"
+    private const val AUTHORITY_EXTERNAL_STORAGE = "com.android.externalstorage.documents"
+    private const val AUTHORITY_DOWNLOADS = "com.android.providers.downloads.documents"
+    private const val AUTHORITY_MEDIA = "com.android.providers.media.documents"
+
+    /** 删除源文件的结果，便于调用方区分「权限不足」与「来源只是其他应用的只读共享副本」。 */
+    enum class DeleteOutcome {
+        DELETED,
+        ALREADY_GONE,
+        PERMISSION_DENIED,
+        SHARED_COPY,
+        SIZE_MISMATCH,
+        FAILED,
+    }
 
     private val settingsGateway: ImportBookSettingsGateway
         get() = GlobalContext.get().get()
@@ -57,7 +73,7 @@ object LocalBookArchiveManager {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
         val root = rootDocument() ?: return null
         val copied = copyToDirectory(source, root, fileName, expectedSize) ?: return null
-        deleteSource(source)
+        deleteSource(source, expectedSize)
         return copied.uri
     }
 
@@ -194,14 +210,21 @@ object LocalBookArchiveManager {
         }
     }
 
+    private fun isLocalFilesystemProvider(authority: String): Boolean =
+        authority == AUTHORITY_EXTERNAL_STORAGE ||
+            authority == AUTHORITY_DOWNLOADS ||
+            authority == AUTHORITY_MEDIA
+
     /**
      * 外部打开的 TXT 是否需要“所有文件访问权限”才能删除源文件：
-     * 仅当归档已启用、来源是只读授权的 content URI 且不在归档空间内时才需要。
+     * 仅当归档已启用、来源是本地存储的只读 content URI 且不在归档空间内时才需要。
+     * 其他应用 FileProvider 共享出来的副本即使拿到全文件权限也无法按路径删除，不弹该引导。
      */
     fun needsAllFilesAccessFor(source: Uri): Boolean {
         if (!isEnabled() || source.scheme != "content") return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         if (isUnderArchive(source) || Environment.isExternalStorageManager()) return false
+        if (!isLocalFilesystemProvider(source.authority.orEmpty())) return false
         if (!isTxt(Uri.decode(source.toString()))) return false
         return runCatching {
             DocumentFile.fromSingleUri(appCtx, source)?.canWrite() != true
@@ -209,32 +232,183 @@ object LocalBookArchiveManager {
     }
 
     /**
-     * 删除源文件（剪切语义）。按顺序尝试：
-     * 1. SAF 删除（来源授予写权限，或位于已授权归档树内）；
-     * 2. 解析真实路径后按文件删除（需要系统“所有文件访问权限”）。
-     * 返回是否确认删除成功；只读来源拿不到写权限且无全文件权限时返回 false，由调用方提示用户。
+     * 删除源文件（剪切语义）。
+     * 每一步都单独捕获异常：SAF 删除在只读授权下可能直接抛 SecurityException，
+     * 不能让异常中断后续的按真实路径删除。
      */
-    fun deleteSource(source: Uri): Boolean {
-        return runCatching {
-            if (source.scheme == "content") {
-                if (DocumentFile.fromSingleUri(appCtx, source)?.delete() == true) return true
-                val path = RealPathUtil.getPath(appCtx, source)
-                if (!path.isNullOrBlank()) {
-                    val file = File(path)
-                    if (file.exists() && file.delete()) return true
-                }
-                false
-            } else {
-                val path = source.path.orEmpty()
-                path.isNotEmpty() && File(path).delete()
+    fun deleteSource(source: Uri, expectedSize: Long? = null): Boolean {
+        val outcome = deleteSourceDetailed(source, expectedSize)
+        return outcome == DeleteOutcome.DELETED || outcome == DeleteOutcome.ALREADY_GONE
+    }
+
+    fun deleteSourceDetailed(source: Uri, expectedSize: Long? = null): DeleteOutcome {
+        Log.i(
+            TAG,
+            "deleteSource scheme=${source.scheme} authority=${source.authority} expectedSize=$expectedSize uri=$source"
+        )
+        val outcome = runCatching {
+            deleteSourceInternal(source, expectedSize)
+        }.onFailure {
+            Log.e(TAG, "deleteSource threw for $source", it)
+        }.getOrElse { DeleteOutcome.FAILED }
+        Log.i(TAG, "deleteSource result=$outcome uri=$source")
+        if (outcome != DeleteOutcome.DELETED && outcome != DeleteOutcome.ALREADY_GONE) {
+            AppLog.put("LocalBookArchive source delete failed ($outcome): $source")
+        }
+        return outcome
+    }
+
+    private fun deleteSourceInternal(source: Uri, expectedSize: Long?): DeleteOutcome {
+        if (source.scheme == "file") {
+            return deleteLocalPath(source.path.orEmpty(), expectedSize)
+        }
+        if (source.scheme != "content") return DeleteOutcome.FAILED
+        val authority = source.authority.orEmpty()
+        val localProvider = isLocalFilesystemProvider(authority)
+        // 1. SAF 删除：仅对可信的本地存储文档或归档空间内的文件尝试，
+        //    避免对云端/第三方只读提供方发起删除调用
+        if (localProvider || isUnderArchive(source)) {
+            val safDeleted = runCatching {
+                DocumentFile.fromSingleUri(appCtx, source)?.delete() == true
+            }.onFailure {
+                Log.w(TAG, "SAF delete failed: ${it.javaClass.simpleName}: ${it.localizedMessage}")
+            }.getOrDefault(false)
+            if (safDeleted) return DeleteOutcome.DELETED
+        }
+        // 2. 解析真实路径后按本地文件删除（需要“所有文件访问权限”）
+        val path = resolveLocalPath(source, expectedSize)
+        if (path.isNullOrBlank()) {
+            Log.w(TAG, "Cannot resolve local path for $source")
+            return if (localProvider) DeleteOutcome.PERMISSION_DENIED else DeleteOutcome.SHARED_COPY
+        }
+        val expectedName = runCatching { DocumentFile.fromSingleUri(appCtx, source)?.name }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+        val outcome = deleteLocalPath(path, expectedSize, expectedName)
+        Log.i(TAG, "deleteLocalPath path=$path outcome=$outcome")
+        return outcome
+    }
+
+    private fun resolveLocalPath(uri: Uri, expectedSize: Long?): String? {
+        if (uri.scheme == "file") return uri.path
+        if (uri.scheme != "content") return null
+        val authority = uri.authority.orEmpty()
+        when (authority) {
+            AUTHORITY_EXTERNAL_STORAGE -> {
+                val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+                return docId?.let(::externalStorageDocIdToPath)
             }
-        }.getOrElse { error ->
-            AppLog.put("LocalBookArchive source delete failed: $source\n${error.localizedMessage}", error)
-            false
-        }.also { deleted ->
-            if (!deleted) {
-                AppLog.put("LocalBookArchive source delete failed (no permission): $source")
+            AUTHORITY_DOWNLOADS -> {
+                val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+                if (docId != null) {
+                    if (docId.startsWith("raw:")) return docId.removePrefix("raw:")
+                    val id = docId.removePrefix("msf:").toLongOrNull()
+                    if (id != null) {
+                        val publicUri = ContentUris.withAppendedId(
+                            Uri.parse("content://downloads/public_downloads"), id
+                        )
+                        queryDataColumn(publicUri)?.let { return it }
+                    }
+                }
             }
         }
+        // MediaStore 文档及其他本地 content URI：直接查 _data 列拿真实路径
+        queryDataColumn(uri)?.let { return it }
+        // 其他应用的 FileProvider（如文件管理器、网盘客户端的“打开方式”）常把真实路径编码在 URI 中，
+        // 例如 /external/Download/a.txt、/root/storage/emulated/0/...；
+        // 只在解析出的文件存在、位于共享存储且文件名与字节数都与来源一致时才采用，避免误删。
+        return providerPathCandidates(uri).firstOrNull { candidate ->
+            val file = File(candidate)
+            file.exists() &&
+                isSharedStoragePath(runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)) &&
+                (expectedSize == null || expectedSize <= 0L || file.length() == expectedSize)
+        }
+    }
+
+    private fun providerPathCandidates(uri: Uri): List<String> {
+        val result = mutableListOf<String>()
+        val externalRoot = Environment.getExternalStorageDirectory().absolutePath
+        val decoded = runCatching { Uri.decode(uri.toString()) }.getOrDefault(uri.toString())
+        listOf("/storage/emulated/0/", "/storage/self/primary/", "/storage/0/").forEach { marker ->
+            val index = decoded.indexOf(marker)
+            if (index >= 0) {
+                val tail = decoded.substring(index).substringBefore('?')
+                result += if (marker == "/storage/emulated/0/") tail else externalRoot + "/" + tail.substringAfter(marker)
+            }
+        }
+        val pathOnly = decoded.substringAfter("://").substringAfter('/', "")
+        listOf("/sdcard/", "$externalRoot/").forEach { marker ->
+            val index = pathOnly.indexOf(marker)
+            if (index >= 0) result += pathOnly.substring(index)
+        }
+        val segments = uri.pathSegments ?: emptyList()
+        if (segments.size >= 2) {
+            val rest = segments.drop(1).joinToString("/")
+            when (segments.first().lowercase()) {
+                "external", "external_storage", "primary", "sdcard", "external_files" ->
+                    result += "$externalRoot/$rest"
+                "root" -> result += "/$rest"
+                "storage" -> result += "/storage/$rest"
+            }
+        }
+        return result.filter { it.startsWith("/") }.distinct()
+    }
+
+    private fun externalStorageDocIdToPath(docId: String): String? {
+        val colon = docId.indexOf(':')
+        val volume = if (colon >= 0) docId.substring(0, colon) else ""
+        val relative = if (colon >= 0) docId.substring(colon + 1) else docId
+        val root = when {
+            volume.equals("primary", ignoreCase = true) -> Environment.getExternalStorageDirectory().absolutePath
+            volume.equals("home", ignoreCase = true) -> Environment.getExternalStorageDirectory().absolutePath
+            volume.isNotEmpty() -> "/storage/$volume"
+            else -> return null
+        }
+        return if (relative.isEmpty()) root else "$root/$relative"
+    }
+
+    private fun queryDataColumn(uri: Uri): String? {
+        return runCatching {
+            appCtx.contentResolver.query(uri, arrayOf("_data"), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex("_data")
+                    if (index >= 0) cursor.getString(index) else null
+                } else {
+                    null
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "query _data failed for $uri: ${it.javaClass.simpleName}: ${it.localizedMessage}")
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun deleteLocalPath(path: String, expectedSize: Long?, expectedName: String? = null): DeleteOutcome {
+        if (path.isBlank()) return DeleteOutcome.FAILED
+        val file = File(path)
+        if (!file.exists()) return DeleteOutcome.FAILED
+        val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+        if (!isSharedStoragePath(canonical)) return DeleteOutcome.SHARED_COPY
+        if (expectedSize != null && expectedSize > 0L && file.length() != expectedSize) {
+            return DeleteOutcome.SIZE_MISMATCH
+        }
+        if (expectedName != null && !file.name.equals(expectedName, ignoreCase = true)) {
+            return DeleteOutcome.SIZE_MISMATCH
+        }
+        if (file.delete() || !file.exists()) return DeleteOutcome.DELETED
+        return DeleteOutcome.PERMISSION_DENIED
+    }
+
+    /** 仅允许删除共享存储（内部存储模拟卡/存储卡）里的文件，且排除其他应用的私有目录。 */
+    private fun isSharedStoragePath(path: String): Boolean {
+        val externalRoot = Environment.getExternalStorageDirectory().absolutePath
+        val normalized = when {
+            path.startsWith("/storage/self/primary/") -> externalRoot + path.removePrefix("/storage/self/primary")
+            path.startsWith("/sdcard/") -> externalRoot + path.removePrefix("/sdcard")
+            else -> path
+        }
+        val shared = normalized.startsWith("$externalRoot/") ||
+            Regex("^/storage/[0-9A-Fa-f-]{4,}/").containsMatchIn(normalized)
+        if (!shared) return false
+        if (normalized.contains("/Android/data/") || normalized.contains("/Android/obb/")) return false
+        return true
     }
 }

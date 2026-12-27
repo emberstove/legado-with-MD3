@@ -3,6 +3,7 @@ package io.legado.app.ui.association
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.ui.res.stringResource
@@ -267,7 +268,7 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
     /** 归档副本已生成：先入库，再删除最原始来源；入库失败则清理归档副本并保留源文件。 */
     private fun importArchivedTxt(source: Uri, archivedUri: Uri) {
         lifecycleScope.launch {
-            var sourceDeleted = false
+            var outcome = LocalBookArchiveManager.DeleteOutcome.FAILED
             runCatching {
                 withContext(IO) {
                     try {
@@ -276,11 +277,23 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
                         DocumentFile.fromSingleUri(this@FileAssociationActivity, archivedUri)?.delete()
                         throw error
                     }
-                    sourceDeleted = LocalBookArchiveManager.deleteSource(source)
+                    // 用归档副本的实际字节数校验源文件，避免误删同名但内容不同的文件
+                    val copiedSize = runCatching {
+                        DocumentFile.fromSingleUri(this@FileAssociationActivity, archivedUri)?.length()
+                    }.getOrNull()?.takeIf { it > 0L }
+                    outcome = LocalBookArchiveManager.deleteSourceDetailed(source, copiedSize)
                 }
             }.onSuccess {
-                if (!sourceDeleted) {
-                    toastOnUi("已复制到归档目录，但未能删除源文件。请在系统设置中为「阅读」开启“所有文件访问权限”。")
+                val messageRes = when (outcome) {
+                    LocalBookArchiveManager.DeleteOutcome.DELETED,
+                    LocalBookArchiveManager.DeleteOutcome.ALREADY_GONE -> null
+                    LocalBookArchiveManager.DeleteOutcome.SHARED_COPY -> R.string.txt_archive_delete_shared_s
+                    LocalBookArchiveManager.DeleteOutcome.PERMISSION_DENIED -> R.string.txt_archive_delete_permission_s
+                    else -> R.string.txt_archive_delete_failed_s
+                }
+                if (messageRes != null) {
+                    // 入库后会自动跳到阅读页，普通 Toast 一闪而过，这里用长时提示说明源文件未删除的原因
+                    Toast.makeText(appCtx, messageRes, Toast.LENGTH_LONG).show()
                 }
             }.onFailure {
                 val msg = "归档导入 TXT 失败\n${it.localizedMessage}"
