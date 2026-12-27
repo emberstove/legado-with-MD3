@@ -1359,7 +1359,7 @@
     <string name="book_tree_uri_t">Book Save Location</string>
     <string name="book_tree_uri_s">Save location for books opened from other apps</string>
     <string name="txt_archive_enabled_t">Auto-archive local TXT</string>
-    <string name="txt_archive_enabled_s">Move imported TXT into the archive folder (deleting the source); move to a category-named subfolder when the category changes. Requires "All files access" to delete files opened from other apps</string>
+    <string name="txt_archive_enabled_s">Move imported TXT into the archive folder’s "未分类" subfolder (deleting the source); when categories change, move it to a category-named folder, or "多分类" when it belongs to several. Requires "All files access" to delete files opened from other apps</string>
     <string name="txt_archive_permission_rationale">To move a TXT out of other apps, Legado needs to copy it into the archive folder and then delete the original file. Please allow "All files access" on the next page.</string>
     <string name="txt_archive_delete_shared_s">Copied to the archive folder. The source TXT is a read-only copy shared by another app and cannot be deleted automatically. Please delete the original file in the app or file manager you opened it from.</string>
     <string name="txt_archive_delete_permission_s">Copied to the archive folder, but the source file could not be deleted. Please enable "All files access" for Legado in system settings and try again.</string>

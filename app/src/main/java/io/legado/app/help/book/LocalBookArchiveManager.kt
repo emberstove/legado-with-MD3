@@ -30,6 +30,8 @@ object LocalBookArchiveManager {
     private const val AUTHORITY_EXTERNAL_STORAGE = "com.android.externalstorage.documents"
     private const val AUTHORITY_DOWNLOADS = "com.android.providers.downloads.documents"
     private const val AUTHORITY_MEDIA = "com.android.providers.media.documents"
+    private const val FOLDER_UNCATEGORIZED = "未分类"
+    private const val FOLDER_MULTI_GROUP = "多分类"
 
     /** 删除源文件的结果，便于调用方区分「权限不足」与「来源只是其他应用的只读共享副本」。 */
     enum class DeleteOutcome {
@@ -68,11 +70,17 @@ object LocalBookArchiveManager {
         return docId == rootDocId || docId.startsWith("$rootDocId/")
     }
 
+    /** 导入新 TXT 时先放入「未分类」文件夹；创建失败则退回归档根目录。 */
+    private fun uncategorizedDir(): DocumentFile? {
+        val root = rootDocument() ?: return null
+        return DocumentUtils.createFolderIfNotExist(root, FOLDER_UNCATEGORIZED) ?: root
+    }
+
     /** 导入新的本地 TXT 时调用，返回归档后的 URI；未启用、非 TXT 或失败时返回 null。 */
     fun archiveImportedTxt(source: Uri, fileName: String, expectedSize: Long? = null): Uri? {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
-        val root = rootDocument() ?: return null
-        val copied = copyToDirectory(source, root, fileName, expectedSize) ?: return null
+        val dir = uncategorizedDir() ?: return null
+        val copied = copyToDirectory(source, dir, fileName, expectedSize) ?: return null
         deleteSource(source, expectedSize)
         return copied.uri
     }
@@ -85,8 +93,8 @@ object LocalBookArchiveManager {
         if (!isEnabled() || isUnderArchive(source)) return null
         val doc = runCatching { FileDoc.fromUri(source, false) }.getOrNull() ?: return null
         if (!isTxt(doc.name) || doc.size <= 0L) return null
-        val root = rootDocument() ?: return null
-        return copyToDirectory(source, root, doc.name, doc.size)?.uri
+        val dir = uncategorizedDir() ?: return null
+        return copyToDirectory(source, dir, doc.name, doc.size)?.uri
     }
 
     /**
@@ -96,17 +104,8 @@ object LocalBookArchiveManager {
     fun relocateBookToGroup(book: Book, targetGroupId: Long): Book? {
         if (!isEnabled() || !book.isLocal || !isTxt(book.originName)) return null
         val root = rootDocument() ?: return null
-        val groupName = if (targetGroupId > 0) {
-            appDb.bookGroupDao.getByID(targetGroupId)?.groupName?.trim()?.takeIf { it.isNotEmpty() }
-        } else {
-            null
-        }
-        val safeDirName = groupName?.let { sanitizeDirName(it) }
-        val targetDir = if (safeDirName.isNullOrEmpty()) {
-            root
-        } else {
-            DocumentUtils.createFolderIfNotExist(root, safeDirName) ?: return null
-        }
+        val folderName = categoryFolderName(targetGroupId)
+        val targetDir = DocumentUtils.createFolderIfNotExist(root, sanitizeDirName(folderName)) ?: return null
         val source = parseBookUri(book.bookUrl) ?: return null
         // 只整理已在归档空间内的文件；归档外的 TXT（如「小说」目录）改分类时不搬动、不删源
         if (!isUnderArchive(source)) return null
@@ -155,6 +154,22 @@ object LocalBookArchiveManager {
         val targetDocId = runCatching { DocumentsContract.getDocumentId(targetDir.uri) }.getOrNull() ?: return false
         // sourceDocId 是「目录/文件名」，targetDocId 是目标目录本身；必须比较同一层级
         return sourceDocId.substringBeforeLast('/', "") == targetDocId
+    }
+
+    /**
+     * 根据分组位掩码解析归档子目录名：
+     * 未加入任何分类 -> 未分类；仍有效的分类恰好一个 -> 该分类名；两个及以上 -> 多分类。
+     * 已删除分类残留的无效位会被忽略。
+     */
+    private fun categoryFolderName(groupMask: Long): String {
+        if (groupMask == 0L) return FOLDER_UNCATEGORIZED
+        val groups = runCatching { appDb.bookGroupDao.all }.getOrNull().orEmpty()
+        val matched = groups.filter { it.groupId > 0 && (groupMask and it.groupId) != 0L }
+        return when {
+            matched.isEmpty() -> FOLDER_UNCATEGORIZED
+            matched.size == 1 -> matched.first().groupName.trim().ifEmpty { FOLDER_UNCATEGORIZED }
+            else -> FOLDER_MULTI_GROUP
+        }
     }
 
     private fun isTxt(fileName: String?): Boolean = fileName?.endsWith(".txt", ignoreCase = true) == true
