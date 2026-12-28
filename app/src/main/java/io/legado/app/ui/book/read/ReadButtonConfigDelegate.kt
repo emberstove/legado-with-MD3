@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -31,21 +32,28 @@ class ReadButtonConfigDelegate(
         fun applyConfigUpdate(update: ConfigUpdate)
     }
 
-    /** 从 SharedPreferences 读回按钮配置，刷进 menuConfig。VM 构造时调一次。 */
+    /**
+     * 从 SharedPreferences 读回按钮配置，刷进 menuConfig。
+     * 首次交互才触发，三次 SP 读放后台线程，避免落在冷启动第一下上滑的 UI 帧上。
+     */
     fun refresh() {
-        val titleBarButtons = loadButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
-        val bottomBarButtons = loadButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
-        val titleBarActions = loadButtonConfig(
-            preferenceName = TITLE_BAR_ACTION_PREFS,
-            key = TITLE_BAR_ACTION_KEY,
-            defaultEnabled = DEFAULT_TITLE_BAR_ACTION_IDS,
-        )
-        host.updateMenuConfig {
-            it.copy(
-                titleBarButtons = titleBarButtons.toImmutableList(),
-                bottomBarButtons = bottomBarButtons.toImmutableList(),
-                titleBarActions = titleBarActions.toImmutableList(),
+        scope.launch(Dispatchers.IO) {
+            val titleBarButtons = loadButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
+            val bottomBarButtons = loadButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
+            val titleBarActions = loadButtonConfig(
+                preferenceName = TITLE_BAR_ACTION_PREFS,
+                key = TITLE_BAR_ACTION_KEY,
+                defaultEnabled = DEFAULT_TITLE_BAR_ACTION_IDS,
             )
+            withContext(Dispatchers.Main) {
+                host.updateMenuConfig {
+                    it.copy(
+                        titleBarButtons = titleBarButtons.toImmutableList(),
+                        bottomBarButtons = bottomBarButtons.toImmutableList(),
+                        titleBarActions = titleBarActions.toImmutableList(),
+                    )
+                }
+            }
         }
     }
 

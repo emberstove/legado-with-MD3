@@ -629,11 +629,14 @@ fun ReadBookRouteScreen(
     val readerSurfaceColor = if (usesImageBackground) {
         readerBackground.meanColorArgb.takeIf { it != 0 }?.let(::Color) ?: readerPlaceholderColor
     } else readerPlaceholderColor
-    val readerEntranceSettled = animatedVisibilityScope?.transition?.let { transition ->
-        !transition.isRunning &&
-            transition.currentState == EnterExitState.Visible &&
-            transition.targetState == EnterExitState.Visible
-    } ?: true
+    val readerInteractionStarted by controller.readerInteractionStartedState
+        .collectAsStateWithLifecycle()
+    val readerEntranceSettled = readerInteractionStarted ||
+        (animatedVisibilityScope?.transition?.let { transition ->
+            !transition.isRunning &&
+                transition.currentState == EnterExitState.Visible &&
+                transition.targetState == EnterExitState.Visible
+        } ?: true)
     LaunchedEffect(readerEntranceSettled) {
         controller.onReaderEntranceStateChanged(readerEntranceSettled)
         if (readerEntranceSettled) viewModel.onReaderEntranceSettled()
@@ -668,8 +671,8 @@ fun ReadBookRouteScreen(
         remember(displayConfiguration) { platformCapabilities.displayCornerRadiusPx }
     // 控制器自己发起的关闭（菜单里的「退出阅读」等）复用同一条退栈路径。
     SideEffect { controller.onClose = requestClose }
-    // 阅读页是普通 nav3 目的地：进入走 `readerEntryMetadata` 的 300ms 交叉淡入淡出，
-    // 退回缩短到 240ms；封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，
+    // 阅读页是普通 nav3 目的地：进入走 `readerEntryMetadata` 的 140ms 交叉淡入淡出，
+    // 退回 240ms；封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，
     // 从封面那一格长到满屏（反向收回同样提速）。
     Box(
         Modifier

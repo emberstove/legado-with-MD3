@@ -110,7 +110,7 @@ internal fun sharedCoverSourceRadius(sharedCoverKey: String?): Dp? =
 
 /** 共享封面转场两端共用的临界阻尼弹簧，避免封面侧与正文侧收敛曲线不对称。 */
 internal val sharedCoverBoundsSpring: FiniteAnimationSpec<Rect> =
-    spring(dampingRatio = 1f, stiffness = 380f)
+    spring(dampingRatio = 1f, stiffness = 520f)
 
 @Composable
 internal fun usesDefaultBookCover(path: String?): Boolean {
@@ -196,7 +196,7 @@ fun BookCoverImage(
                     Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(sharedCoverKey),
                         animatedVisibilityScope = animatedVisibilityScope,
-                        // 与正文侧 fadeOut(240ms) + 380f 弹簧对齐：
+                        // 与正文侧 fadeOut(240ms) + 520f 弹簧对齐：
                         // 退回书架时封面不再慢半拍，消除「正文已收尾、封面还在飘」的顿感。
                         enter = fadeIn(animationSpec = tween(180)),
                         boundsTransform = BoundsTransform { _, _ -> sharedCoverBoundsSpring },

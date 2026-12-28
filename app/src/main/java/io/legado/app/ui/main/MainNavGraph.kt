@@ -211,13 +211,13 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * 全屏书页（阅读/漫画）走普通 nav3 场景：进入 300ms、退回 240ms 交叉淡入淡出
- * （均保留过渡，不做瞬时切换）。进入缩短可让 `readerEntranceSettled` 更早到达，
- * 阅读页整批分页提交与窗口发布不再被拖到 600ms 转场之后。
+ * 全屏书页（阅读/漫画）走普通 nav3 场景：进入 140ms、退回 240ms 交叉淡入淡出
+ * （均保留过渡，不做瞬时切换）。进入与 `readerSharedBounds` 的 140ms 淡入对齐，
+ * 让 `readerEntranceSettled` 更早到达，避免冷启动后第一下上滑与入场转场叠在同一帧窗口。
  */
 private fun readerEntryMetadata(predictiveBackEnabled: Boolean) = metadata {
     put(NavDisplay.TransitionKey) {
-        fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+        fadeIn(animationSpec = tween(140)) togetherWith fadeOut(animationSpec = tween(140))
     }
     put(NavDisplay.PopTransitionKey) {
         fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))

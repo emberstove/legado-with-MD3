@@ -180,6 +180,14 @@ class ReadBookViewModel(
     private var composePagePosition: ReaderChapterPagePosition? = null
     @Volatile private var composePageContext: ReaderPageContext? = null
     private var composeProgressJob: Job? = null
+    /** 分页快照/窗口暂时错位时的同书同章兜底，避免 seekMax 塌成 0 把拉条压回起点。 */
+    private data class SeekFallback(
+        val bookUrl: String?,
+        val chapterIndex: Int,
+        val progress: Int,
+        val max: Int,
+    )
+    private var lastValidSeek: SeekFallback? = null
     private var readBookSyncJob: Job? = null
     private val _readAloudProgress = MutableStateFlow(currentReadAloudProgress())
     val readAloudProgress = _readAloudProgress.asStateFlow()
@@ -794,6 +802,8 @@ class ReadBookViewModel(
                     }
                 } else {
                     ensureReadingProgressSyncConfigured()
+                    // 打开菜单立刻刷新进度拉条，不依赖 250ms 尾随合并才追上当前页。
+                    refreshSeekState()
                     _uiState.update { it.copy(menuState = ReadBookMenuState(visible = true)) }
                 }
             }
@@ -2073,10 +2083,36 @@ class ReadBookViewModel(
     }
 
     private fun publishSeek() {
+        val behavior = readSettingsRepository.currentSettings.progressBarBehavior
+        val bookUrl = ReadBook.book?.bookUrl
+        val chapterIndex = ReadBook.durChapterIndex
+        val fallback = lastValidSeek?.takeIf {
+            it.bookUrl == bookUrl && it.chapterIndex == chapterIndex
+        }
+        val matchedPosition = composePagePosition?.takeIf { it.chapterIndex == chapterIndex }
+        val pagination = ReadBook.readerPagination()
+        val progress: Int
+        val max: Int
+        if (behavior == "page") {
+            max = matchedPosition?.pageCount?.minus(1)
+                ?: pagination?.pageCount?.minus(1)
+                ?: fallback?.max?.takeIf { it > 0 }
+                ?: 0
+            progress = (matchedPosition?.pageIndex
+                ?: pagination?.pageIndex(ReadBook.durChapterPos)
+                ?: fallback?.progress
+                ?: 0).coerceIn(0, max.coerceAtLeast(0))
+            if (max > 0) {
+                lastValidSeek = SeekFallback(bookUrl, chapterIndex, progress, max)
+            }
+        } else {
+            max = ReadBook.chapterSize - 1
+            progress = chapterIndex.coerceIn(0, max.coerceAtLeast(0))
+        }
         _seekState.update {
             it.copy(
-                seekProgress = calculateSeekProgress(),
-                seekMax = calculateSeekMax(),
+                seekProgress = progress,
+                seekMax = max.coerceAtLeast(0),
                 readingAnchorAvailable = ReadBook.hasReadingAnchor(),
             )
         }
@@ -2165,27 +2201,6 @@ class ReadBookViewModel(
                 titleBarCompact = ReadBookConfig.titleBarCompact,
             ),
         )
-    }
-
-    private fun calculateSeekProgress(): Int {
-        return when (readSettingsRepository.currentSettings.progressBarBehavior) {
-            "page" -> composePagePosition
-                ?.takeIf { it.chapterIndex == ReadBook.durChapterIndex }
-                ?.pageIndex
-                ?: ReadBook.durPageIndex
-            else -> ReadBook.durChapterIndex
-        }
-    }
-
-    private fun calculateSeekMax(): Int {
-        return when (readSettingsRepository.currentSettings.progressBarBehavior) {
-            "page" -> composePagePosition
-                ?.takeIf { it.chapterIndex == ReadBook.durChapterIndex }
-                ?.pageCount
-                ?.minus(1)
-                ?: 0
-            else -> ReadBook.chapterSize - 1
-        }
     }
 
     // --- Business Logic ---
@@ -2527,26 +2542,19 @@ class ReadBookViewModel(
     fun updateComposeReaderPage(position: ReaderChapterPagePosition?, pageContext: ReaderPageContext?) {
         composePagePosition = position
         composePageContext = pageContext
-        if (position == null || position.chapterIndex != ReadBook.durChapterIndex) return
+        composeProgressJob?.cancel()
+        if (position == null || position.chapterIndex != ReadBook.durChapterIndex) {
+            // 章节错位/空窗时不能用旧快照把拉条压回起点；先按当前 ReadBook 状态校正，
+            // 等章节号一致的页窗到来再按精确页号刷新。
+            publishSeek()
+            return
+        }
         // 滚动热路径每次跨页都会调用，所以延迟到节拍间隙再发布，不与滚动争主线程。
         // 发布只写 [seekState]（底栏进度条与锚点胶囊各自收集，见 ReadSeekUiState）；
         // composePagePosition/Context 已同步更新，直读字段的路径不受影响。
-        composeProgressJob?.cancel()
         composeProgressJob = viewModelScope.launch {
             delay(250L)
-            publishComposeProgress()
-        }
-    }
-
-    private fun publishComposeProgress() {
-        val position = composePagePosition?.takeIf { it.chapterIndex == ReadBook.durChapterIndex } ?: return
-        if (readSettingsRepository.currentSettings.progressBarBehavior == "page") {
-            _seekState.update {
-                it.copy(
-                    seekProgress = position.pageIndex,
-                    seekMax = position.pageCount.coerceAtLeast(1) - 1,
-                )
-            }
+            publishSeek()
         }
     }
 

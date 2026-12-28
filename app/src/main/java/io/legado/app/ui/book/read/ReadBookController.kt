@@ -423,6 +423,7 @@ class ReadBookController(
     val readerPageWindow = _readerPageWindow.asStateFlow()
     private val readerEntranceSettled = MutableStateFlow(false)
     private val readerInteractionStarted = MutableStateFlow(false)
+    val readerInteractionStartedState = readerInteractionStarted.asStateFlow()
     private val _readerPaginationError = MutableStateFlow<String?>(null)
     val readerPaginationError = _readerPaginationError.asStateFlow()
     private val _readerBackground = MutableStateFlow(
