@@ -3046,8 +3046,9 @@ class ReadBookController(
         selectionTarget: ReaderPageId? = null,
     ): ReaderPageWindow? {
         val window = completeComposePageTurnInternal(direction, selectionTarget)
-        // 翻页最终被拒时撤销提前脱离，避免用户仍停在朗读页却看到脱离胶囊。
+        // 提前脱离与本次翻页落地/拒绝配对，避免连续 intent 下误判或残留。
         if (window == null) ReadBook.cancelComposeManualPageTurnIntent()
+        else ReadBook.confirmComposeManualPageTurnIntent()
         return window
     }
 

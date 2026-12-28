@@ -262,7 +262,8 @@ object LocalBookArchiveManager {
     /**
      * 外部打开的 TXT 是否需要“所有文件访问权限”才能删除源文件：
      * 仅当归档已启用、来源是本地存储的只读 content URI 且不在归档空间内时才需要。
-     * 其他应用 FileProvider 共享出来的副本即使拿到全文件权限也无法按路径删除，不弹该引导。
+     * 其他应用 FileProvider 共享出来的副本需要「所有文件访问权限」才能按路径删除，
+     * 这里不额外弹该引导，只按已有权限尝试删除。
      */
     fun needsAllFilesAccessFor(source: Uri): Boolean {
         if (!isEnabled() || source.scheme != "content") return false
@@ -320,12 +321,8 @@ object LocalBookArchiveManager {
             if (safDeleted) return DeleteOutcome.DELETED
         }
         // 2. 解析真实路径后按本地文件删除（需要“所有文件访问权限”）。
-        //    路径解析只信任系统本地存储提供方；其他应用的 FileProvider 虽然常把真实路径
-        //    编码在 URI 中，但那也可能是恶意构造的——按路径删除会被用来误删共享存储里
-        //    同名同大小的任意文件，这里一律不解析，只报告为只读共享副本。
-        if (!localProvider && !isUnderArchive(source)) {
-            return DeleteOutcome.SHARED_COPY
-        }
+        //    其他应用的 FileProvider 常把真实路径编码在 URI 中，恢复解析以支持导入后删原文件；
+        //    候选路径必须位于共享存储、存在且大小一致，最终 deleteLocalPath 还会核对文件名。
         val path = resolveLocalPath(source, expectedSize)
         if (path.isNullOrBlank()) {
             Log.w(TAG, "Cannot resolve local path for $source")
@@ -362,7 +359,45 @@ object LocalBookArchiveManager {
             }
         }
         // MediaStore 文档及其他本地 content URI：直接查 _data 列拿真实路径
-        return queryDataColumn(uri)
+        queryDataColumn(uri)?.let { return it }
+        // 其他应用的 FileProvider（如文件管理器、网盘客户端的“打开方式”）常把真实路径编码在 URI 中，
+        // 例如 /external/Download/a.txt、/root/storage/emulated/0/...；
+        // 只在解析出的文件存在、位于共享存储且字节数与来源一致时才采用，避免误删。
+        return providerPathCandidates(uri).firstOrNull { candidate ->
+            val file = File(candidate)
+            file.exists() &&
+                isSharedStoragePath(runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)) &&
+                (expectedSize == null || expectedSize <= 0L || file.length() == expectedSize)
+        }
+    }
+
+    private fun providerPathCandidates(uri: Uri): List<String> {
+        val result = mutableListOf<String>()
+        val externalRoot = Environment.getExternalStorageDirectory().absolutePath
+        val decoded = runCatching { Uri.decode(uri.toString()) }.getOrDefault(uri.toString())
+        listOf("/storage/emulated/0/", "/storage/self/primary/", "/storage/0/").forEach { marker ->
+            val index = decoded.indexOf(marker)
+            if (index >= 0) {
+                val tail = decoded.substring(index).substringBefore('?')
+                result += if (marker == "/storage/emulated/0/") tail else externalRoot + "/" + tail.substringAfter(marker)
+            }
+        }
+        val pathOnly = decoded.substringAfter("://").substringAfter('/', "")
+        listOf("/sdcard/", "$externalRoot/").forEach { marker ->
+            val index = pathOnly.indexOf(marker)
+            if (index >= 0) result += pathOnly.substring(index)
+        }
+        val segments = uri.pathSegments ?: emptyList()
+        if (segments.size >= 2) {
+            val rest = segments.drop(1).joinToString("/")
+            when (segments.first().lowercase()) {
+                "external", "external_storage", "primary", "sdcard", "external_files" ->
+                    result += "$externalRoot/$rest"
+                "root" -> result += "/$rest"
+                "storage" -> result += "/storage/$rest"
+            }
+        }
+        return result.filter { it.startsWith("/") }.distinct()
     }
 
     private fun externalStorageDocIdToPath(docId: String): String? {

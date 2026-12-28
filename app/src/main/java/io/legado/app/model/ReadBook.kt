@@ -1140,7 +1140,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
-    private var preemptiveDetachWasFollowing = false
+    // 每次「从跟随状态提前脱离」都发一个待确认 token，与翻页落地/拒绝一一配对。
+    // 不能只存单布尔：连续两次 intent 时第二次读到 follow=false 会覆盖掉第一次的撤销凭据。
+    private val pendingPreemptiveDetachTokens = ArrayDeque<Long>()
+    private var preemptiveDetachSequence = 0L
     private var preemptiveDetachAt = 0L
 
     /**
@@ -1151,22 +1154,24 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
      */
     fun onComposeManualPageTurnIntent() {
         if (!isCurrentBookReadAloud || !ReadBookConfig.readAloudDetachReminderEnabled) return
-        val wasFollowing = readAloudSessionStore.state.value.followReadAloudPosition
-        preemptiveDetachWasFollowing = wasFollowing
-        if (wasFollowing) {
-            preemptiveDetachAt = SystemClock.uptimeMillis()
-            readAloudSessionStore.detachReadAloudFollow()
-        }
+        if (!readAloudSessionStore.state.value.followReadAloudPosition) return
+        pendingPreemptiveDetachTokens.addLast(++preemptiveDetachSequence)
+        if (pendingPreemptiveDetachTokens.size > 8) pendingPreemptiveDetachTokens.removeFirst()
+        preemptiveDetachAt = SystemClock.uptimeMillis()
+        readAloudSessionStore.detachReadAloudFollow()
     }
 
-    /** 翻页最终被拒绝（边界 / 邻章未排版）时撤销提前脱离，避免误弹胶囊。 */
+    /** 翻页成功落地时消费最近一次提前脱离 token（LIFO 与 cancel 对称）。 */
+    fun confirmComposeManualPageTurnIntent() {
+        pendingPreemptiveDetachTokens.removeLastOrNull()
+    }
+
+    /** 翻页最终被拒绝（边界 / 邻章未排版）时撤销最近一次提前脱离，避免误弹胶囊。 */
     fun cancelComposeManualPageTurnIntent() {
-        if (preemptiveDetachWasFollowing &&
-            SystemClock.uptimeMillis() - preemptiveDetachAt < 1000L
-        ) {
+        if (pendingPreemptiveDetachTokens.removeLastOrNull() == null) return
+        if (SystemClock.uptimeMillis() - preemptiveDetachAt < 1000L) {
             readAloudSessionStore.restoreReadAloudFollow()
         }
-        preemptiveDetachWasFollowing = false
     }
 
     /**
@@ -1208,7 +1213,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         // withSpeechNavigation 同步（如「回到朗读位置」的跨章加载），也不能
         // 把用户手动滑动误判成语音驱动，否则脱离胶囊不会出现。
         prepareManualNavigation(ignoreSpeechNavigation = true)
-        preemptiveDetachWasFollowing = false
+        pendingPreemptiveDetachTokens.clear()
         restoreReadAloudFollowIfBackOnPosition()
         return followReadAloudAfterManualNavigation()
     }
