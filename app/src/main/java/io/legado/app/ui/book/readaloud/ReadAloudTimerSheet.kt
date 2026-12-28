@@ -1,13 +1,15 @@
 package io.legado.app.ui.book.readaloud
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlarmAdd
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -80,8 +83,9 @@ fun ReadAloudTimerSheet(
 /**
  * 定时设置表单本体：既能装进弹层，也能直接内联到朗读控制面板，让拉条默认可见。
  *
- * [compact] 用于经典控制面板：省去独立的模式页签行，把「按时间 / 按章节」切换并入
- * 左侧闹钟图标下方，与语速行一起保持「左图标 + 中拉条 + 右数值」的一行式高度。
+ * [compact] 用于经典控制面板：省去独立的模式页签行与模式文字，点左侧图标即可在
+ * 「按时间 / 按章节」之间切换（图标随模式变化并弹短提示），与语速行保持完全一致的
+ * 图标尺寸、左列宽度和滑杆起止位置。
  */
 @Composable
 fun ReadAloudTimerForm(
@@ -95,6 +99,7 @@ fun ReadAloudTimerForm(
     showQuickPresets: Boolean = true,
     showFinishCurrentChapterSwitch: Boolean = true,
     compact: Boolean = false,
+    inCard: Boolean = true,
 ) {
     var minutesPreview by remember(config.minutes) {
         mutableFloatStateOf(config.minutes.toFloat())
@@ -103,11 +108,13 @@ fun ReadAloudTimerForm(
         mutableFloatStateOf(config.chapters.toFloat())
     }
     // valueFormat 不是 @Composable 上下文，用 context 取文案（stringResource 在此不可用）
+    val context = LocalContext.current
     val closeLabel = stringResource(R.string.close)
     val resources = LocalResources.current
     val minuteLabel = stringResource(R.string.read_aloud_timer_by_minute)
     val chapterLabel = stringResource(R.string.read_aloud_timer_by_chapter)
     val modeSwitchLabel = stringResource(R.string.read_aloud_timer_mode)
+    val currentModeLabel = if (config.mode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel
 
     if (!compact) {
         // 两种定时互斥，切页签立即写入，不留「选了模式但没设值」的中间态
@@ -125,36 +132,36 @@ fun ReadAloudTimerForm(
 
     val leadingContent: @Composable () -> Unit = if (compact) {
         {
-            Column(
+            Box(
                 modifier = Modifier
-                    .width(44.dp)
+                    .fillMaxSize()
                     .clickable(
                         role = Role.Button,
                         onClick = {
-                            onSetMode(
-                                if (config.mode == ReadAloudTimerMode.Chapter) {
-                                    ReadAloudTimerMode.Minute
-                                } else {
-                                    ReadAloudTimerMode.Chapter
-                                }
-                            )
+                            val nextMode = if (config.mode == ReadAloudTimerMode.Chapter) {
+                                ReadAloudTimerMode.Minute
+                            } else {
+                                ReadAloudTimerMode.Chapter
+                            }
+                            onSetMode(nextMode)
+                            Toast.makeText(
+                                context,
+                                if (nextMode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel,
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         },
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                contentAlignment = Alignment.Center,
             ) {
                 AppIcon(
-                    imageVector = Icons.Default.AlarmAdd,
-                    contentDescription = "$modeSwitchLabel：${
-                        if (config.mode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel
-                    }",
+                    imageVector = if (config.mode == ReadAloudTimerMode.Chapter) {
+                        Icons.Default.FormatListNumbered
+                    } else {
+                        Icons.Default.AlarmAdd
+                    },
+                    contentDescription = "$modeSwitchLabel：$currentModeLabel",
                     tint = LegadoTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                AppText(
-                    text = if (config.mode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel,
-                    style = LegadoTheme.typography.labelSmall,
-                    color = LegadoTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    modifier = Modifier.size(ReadAloudCompactIconSize),
                 )
             }
         }
@@ -203,6 +210,7 @@ fun ReadAloudTimerForm(
             // 一章一档；0 保留给「关闭」
             steps = PlaybackTimer.MAX_CHAPTERS - 1,
             leadingContent = leadingContent,
+            inCard = inCard,
             inputRange = 0..PlaybackTimer.MAX_CHAPTERS,
             inputInitialValue = config.chapters,
             onValueInput = { chapters ->
@@ -251,6 +259,7 @@ fun ReadAloudTimerForm(
             // 一分钟一档；0 保留给「关闭」
             steps = minuteSliderMax - 1,
             leadingContent = leadingContent,
+            inCard = inCard,
             inputRange = 0..PlaybackTimer.MAX_MINUTES,
             inputInitialValue = config.minutes,
             onValueInput = { minutes ->

@@ -42,6 +42,8 @@ import io.legado.app.ui.book.read.ReadBookUiState
 import io.legado.app.ui.book.readaloud.player.formatReadAloudSpeedLabel
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
+import io.legado.app.ui.widget.components.card.CompactCardCornerRadius
+import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.text.AppText
 import kotlin.math.roundToInt
 
@@ -111,59 +113,70 @@ fun ReadAloudContent(
 
         Spacer(Modifier.height(8.dp))
 
-        // 定时与语速统一为「左图标 + 中拉条 + 右数值」单行紧凑布局，降低控制面板高度。
+        // 定时与语速放在同一张白板内：固定左列/数值列宽度，保证两行 logo 大小一致、
+        // 滑杆起止严格对齐；拖动时不触发阅读菜单的降透明度联动。
         // 定时分钟上限 90，90 以上仍可点右侧数值自由输入；两种定时模式互斥，
-        // 点左侧闹钟图标下方的模式文字切换并立即写入。
-        ReadAloudTimerForm(
-            config = ReadAloudTimerConfig(
-                mode = ReadAloudTimerMode.fromStorage(state.readAloudTimerMode),
-                minutes = state.readAloudTtsTimer,
-                chapters = state.readAloudTimerChapters,
-                finishCurrentChapterAfterTimer = state.readAloudFinishCurrentChapterAfterTimer,
-            ),
-            onSetMode = { onIntent(ReadBookIntent.SetReadAloudTimerMode(it.storageValue)) },
-            onSetMinutes = { onIntent(ReadBookIntent.SetReadAloudTtsTimer(it)) },
-            onSetChapters = { onIntent(ReadBookIntent.SetReadAloudTimerChapters(it)) },
-            onSetFinishCurrentChapterAfterTimer = {},
-            // 快捷预设与「定时到点后读完本章」已移到「朗读设置」设置面板
-            showQuickPresets = false,
-            showFinishCurrentChapterSwitch = false,
-            compact = true,
-        )
+        // 点左侧图标切换并立即写入。
+        NormalCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = CompactCardCornerRadius,
+            containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
+            contentColor = LegadoTheme.colorScheme.onSurface,
+        ) {
+            ReadAloudTimerForm(
+                config = ReadAloudTimerConfig(
+                    mode = ReadAloudTimerMode.fromStorage(state.readAloudTimerMode),
+                    minutes = state.readAloudTtsTimer,
+                    chapters = state.readAloudTimerChapters,
+                    finishCurrentChapterAfterTimer = state.readAloudFinishCurrentChapterAfterTimer,
+                ),
+                onSetMode = { onIntent(ReadBookIntent.SetReadAloudTimerMode(it.storageValue)) },
+                onSetMinutes = { onIntent(ReadBookIntent.SetReadAloudTtsTimer(it)) },
+                onSetChapters = { onIntent(ReadBookIntent.SetReadAloudTimerChapters(it)) },
+                onSetFinishCurrentChapterAfterTimer = {},
+                // 快捷预设与「定时到点后读完本章」已移到「朗读设置」设置面板
+                showQuickPresets = false,
+                showFinishCurrentChapterSwitch = false,
+                compact = true,
+                inCard = false,
+            )
 
-        // 背景音乐总音量、跟随系统、多角色/配乐等一次性设定统一收进「朗读设置」面板；
-        // 这里只留播放中随时要调的定时与语速，避免控制面板堆一排开关。
-        ReadAloudCompactSliderRow(
-            title = stringResource(R.string.read_aloud_speed),
-            icon = Icons.Default.Speed,
-            value = speedValue.coerceAtMost(speedSliderMax).toFloat(),
-            valueRange = 0f..speedSliderMax.toFloat(),
-            steps = (speedSliderMax - 1).coerceAtLeast(0),
-            enabled = !state.readAloudTtsFollowSys,
-            inputRange = 0..speedMax,
-            inputInitialValue = speedValue,
-            onValueInput = { onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it)) },
-            // 输入超过滑杆上限时，数值仍显示真实倍率，滑块停在右端
-            valueLabel = { value ->
-                val effective = if (value >= speedSliderMax.toFloat() &&
-                    speedValue > speedSliderMax
-                ) {
-                    speedValue
-                } else {
-                    value.roundToInt()
-                }
-                "${formatReadAloudSpeedLabel(effective)}x"
-            },
-            // 拖动中写设置会与外部 value 回流打架（滑块来回跳），松手才提交
-            onValueChange = { speechRatePreview = it },
-            onValueChangeFinished = {
-                onIntent(
-                    ReadBookIntent.SetReadAloudTtsSpeechRate(
-                        speechRatePreview.toInt().coerceAtMost(speedSliderMax)
+            // 背景音乐总音量、跟随系统、多角色/配乐等一次性设定统一收进「朗读设置」面板；
+            // 这里只留播放中随时要调的定时与语速，避免控制面板堆一排开关。
+            ReadAloudCompactSliderRow(
+                title = stringResource(R.string.read_aloud_speed),
+                icon = Icons.Default.Speed,
+                value = speedValue.coerceAtMost(speedSliderMax).toFloat(),
+                valueRange = 0f..speedSliderMax.toFloat(),
+                steps = (speedSliderMax - 1).coerceAtLeast(0),
+                enabled = !state.readAloudTtsFollowSys,
+                inputRange = 0..speedMax,
+                inputInitialValue = speedValue,
+                onValueInput = { onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it)) },
+                // 输入超过滑杆上限时，数值仍显示真实倍率，滑块停在右端
+                valueLabel = { value ->
+                    val effective = if (value >= speedSliderMax.toFloat() &&
+                        speedValue > speedSliderMax
+                    ) {
+                        speedValue
+                    } else {
+                        value.roundToInt()
+                    }
+                    "${formatReadAloudSpeedLabel(effective)}x"
+                },
+                // 拖动中写设置会与外部 value 回流打架（滑块来回跳），松手才提交
+                onValueChange = { speechRatePreview = it },
+                onValueChangeFinished = {
+                    onIntent(
+                        ReadBookIntent.SetReadAloudTtsSpeechRate(
+                            speechRatePreview.toInt().coerceAtMost(speedSliderMax)
+                        )
                     )
-                )
-            },
-        )
+                },
+                inCard = false,
+                showTopDivider = true,
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
