@@ -1767,7 +1767,7 @@ class ReadBookController(
             // Keep streamed current pages responsive; defer only the complete batch's Main work.
             // The timeout also covers direct entries whose entrance callback never settles.
             ReaderPerfTrace.suspendSection("pagination.wait-for-entrance") {
-                withTimeoutOrNull(900L) { readerEntranceSettled.first { it } }
+                withTimeoutOrNull(400L) { readerEntranceSettled.first { it } }
             }
             withContext(Main) {
                 // Stream callbacks are queued independently on Main. A same-chapter restart
@@ -3012,12 +3012,25 @@ class ReadBookController(
         }
     }
 
+    /** 手势释放决定翻页时提前让朗读脱离，胶囊无需等翻页动画收尾。 */
+    fun onComposeManualPageTurnIntent() = ReadBook.onComposeManualPageTurnIntent()
+
     /**
      * Completes a transition already animated by the Compose renderer.
      * 返回翻页后发布的页窗口（同步）；null 表示翻页被拒绝（边界/无内容）。
      * 滚动模式依赖这个同步返回在跨页帧内完成窗口替换与偏移折算，不走 StateFlow 往返。
      */
     fun completeComposePageTurn(
+        direction: PageDirection,
+        selectionTarget: ReaderPageId? = null,
+    ): ReaderPageWindow? {
+        val window = completeComposePageTurnInternal(direction, selectionTarget)
+        // 翻页最终被拒时撤销提前脱离，避免用户仍停在朗读页却看到脱离胶囊。
+        if (window == null) ReadBook.cancelComposeManualPageTurnIntent()
+        return window
+    }
+
+    private fun completeComposePageTurnInternal(
         direction: PageDirection,
         selectionTarget: ReaderPageId? = null,
     ): ReaderPageWindow? {

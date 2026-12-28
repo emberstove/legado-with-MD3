@@ -1,5 +1,6 @@
 package io.legado.app.model
 
+import android.os.SystemClock
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PageAnim.scrollPageAnim
@@ -1139,6 +1140,35 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    private var preemptiveDetachWasFollowing = false
+    private var preemptiveDetachAt = 0L
+
+    /**
+     * 手势已决定翻页、但翻页动画尚未收尾时提前脱离朗读。
+     * 原先要等 finishPageTurn → commitManualReaderPage 才置 follow=false，
+     * 滑动后需先等完整段翻页动画再叠加胶囊淡入，用户感觉"没马上出现"。
+     * 这里只做幂等的脱离状态切换，不改进度、不重启朗读。
+     */
+    fun onComposeManualPageTurnIntent() {
+        if (!isCurrentBookReadAloud || !ReadBookConfig.readAloudDetachReminderEnabled) return
+        val wasFollowing = readAloudSessionStore.state.value.followReadAloudPosition
+        preemptiveDetachWasFollowing = wasFollowing
+        if (wasFollowing) {
+            preemptiveDetachAt = SystemClock.uptimeMillis()
+            readAloudSessionStore.detachReadAloudFollow()
+        }
+    }
+
+    /** 翻页最终被拒绝（边界 / 邻章未排版）时撤销提前脱离，避免误弹胶囊。 */
+    fun cancelComposeManualPageTurnIntent() {
+        if (preemptiveDetachWasFollowing &&
+            SystemClock.uptimeMillis() - preemptiveDetachAt < 1000L
+        ) {
+            readAloudSessionStore.restoreReadAloudFollow()
+        }
+        preemptiveDetachWasFollowing = false
+    }
+
     /**
      * 用户手动导航（翻页/跳章/拖动进度/滚动）前的朗读处理：
      * - 脱离提示开启：页面脱离朗读位置（显示"回到朗读位置"悬浮条）；
@@ -1178,6 +1208,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         // withSpeechNavigation 同步（如「回到朗读位置」的跨章加载），也不能
         // 把用户手动滑动误判成语音驱动，否则脱离胶囊不会出现。
         prepareManualNavigation(ignoreSpeechNavigation = true)
+        preemptiveDetachWasFollowing = false
         restoreReadAloudFollowIfBackOnPosition()
         return followReadAloudAfterManualNavigation()
     }

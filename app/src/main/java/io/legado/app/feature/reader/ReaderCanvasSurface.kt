@@ -220,6 +220,8 @@ fun ReaderCanvasSurface(
     onPreviousPage: () -> ReaderPageWindow?,
     onNextPage: () -> ReaderPageWindow?,
     onPageBoundaryReached: (ReaderTurnDirection) -> Unit,
+    /** 用户手势决定翻页的瞬间回调（早于翻页动画收尾），供朗读脱离胶囊即时出现。 */
+    onManualPageTurnIntent: () -> Unit = {},
     /**
      * 书中业务上是否存在邻章（对照旧 View `ReadView.hasNextChapter()` / `hasPrevChapter()`）。
      * 邻章排版可能滞后于阅读进度，此时窗口里还没有邻页，但翻页必须照常放行，
@@ -316,6 +318,7 @@ fun ReaderCanvasSurface(
     val latestPreviousPage by rememberUpdatedState(onPreviousPage)
     val latestNextPage by rememberUpdatedState(onNextPage)
     val latestPageBoundaryReached by rememberUpdatedState(onPageBoundaryReached)
+    val latestManualPageTurnIntent by rememberUpdatedState(onManualPageTurnIntent)
     val latestHasNextChapter by rememberUpdatedState(hasNextChapter)
     val latestHasPreviousChapter by rememberUpdatedState(hasPreviousChapter)
 
@@ -553,6 +556,8 @@ fun ReaderCanvasSurface(
     fun settlePageTurn(decision: ReaderTransitionDecision, iosVelocity: Double = 0.0) {
         pageMotionJob?.cancel()
         curlRevealJob?.cancel()
+        // 手势释放已经决定翻页：立即通知宿主脱离朗读，不等翻页动画收尾与窗口提交。
+        if (decision.commit) latestManualPageTurnIntent()
         if (transitionMode == ReaderTransitionMode.SIMULATION) {
             transition.direction?.let { direction ->
                 curlTouchX = ReaderCurlTouchPolicy.revealX(

@@ -667,7 +667,7 @@ fun ReadBookRouteScreen(
         remember(displayConfiguration) { platformCapabilities.displayCornerRadiusPx }
     // 控制器自己发起的关闭（菜单里的「退出阅读」等）复用同一条退栈路径。
     SideEffect { controller.onClose = requestClose }
-    // 阅读页是普通 nav3 目的地：进入走 `readerEntryMetadata` 的 600ms 交叉淡入淡出，
+    // 阅读页是普通 nav3 目的地：进入走 `readerEntryMetadata` 的 300ms 交叉淡入淡出，
     // 退回缩短到 240ms；封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，
     // 从封面那一格长到满屏（反向收回同样提速）。
     Box(
@@ -755,6 +755,7 @@ fun ReadBookRouteScreen(
                 onPreviousPage = { controller.completeComposePageTurn(PageDirection.PREV) },
                 onNextPage = { controller.completeComposePageTurn(PageDirection.NEXT) },
                     onPageBoundaryReached = controller::showComposePageBoundary,
+                    onManualPageTurnIntent = controller::onComposeManualPageTurnIntent,
                     // 放行条件读取"书中是否还有邻章"（旧 View hasNextChapter/hasPrevChapter），
                     // 而不是邻章当前是否已排版完成：两章交接期间排版批次可能还没落地。
                     hasNextChapter = controller::hasNextComposeChapter,

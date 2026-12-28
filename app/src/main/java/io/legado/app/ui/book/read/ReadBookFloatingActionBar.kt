@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +54,8 @@ fun ReadBookFloatingActionBar(
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = anchorVisible || reminder != null || readAloudDetached,
-            enter = fadeIn(),
+            // 手动滑动后要求"马上出现"：缩到 80ms，退出仍保持柔和淡出。
+            enter = fadeIn(animationSpec = tween(80)),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)

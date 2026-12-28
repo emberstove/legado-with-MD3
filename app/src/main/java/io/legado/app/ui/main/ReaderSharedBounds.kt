@@ -64,7 +64,7 @@ fun Modifier.readerSharedBounds(
         Modifier.sharedBounds(
             sharedContentState = rememberSharedContentState(sharedCoverKey),
             animatedVisibilityScope = animatedVisibilityScope,
-            // 进入只留很短的淡入：这块面要读起来是「不透明的板子」，600ms 淡入会一路透出书架，
+            // 进入只留很短的淡入：这块面要读起来是「不透明的板子」，长淡入会一路透出书架，
             // 展开的就成了淡出的一张纸而不是一块板。
             enter = fadeIn(animationSpec = tween(140)),
             // 返回书架时把正文压在封面之上：封面那一侧的 sharedBounds 用的是库默认 fadeIn()（spring），
