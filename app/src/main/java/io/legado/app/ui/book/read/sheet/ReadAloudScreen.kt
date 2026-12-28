@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
@@ -33,13 +34,14 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.model.readaloud.ReadAloudSpeedLimit
+import io.legado.app.ui.book.readaloud.ReadAloudCompactSliderRow
 import io.legado.app.ui.book.readaloud.ReadAloudTimerConfig
 import io.legado.app.ui.book.readaloud.ReadAloudTimerForm
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookUiState
+import io.legado.app.ui.book.readaloud.player.formatReadAloudSpeedLabel
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
-import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.text.AppText
 import kotlin.math.roundToInt
 
@@ -107,10 +109,11 @@ fun ReadAloudContent(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // 定时拉条默认展开：分钟模式上限 90，90 以上仍可点数值输入或选预设；
-        // 两种定时模式互斥，由表单内部的页签切换并立即写入。
+        // 定时与语速统一为「左图标 + 中拉条 + 右数值」单行紧凑布局，降低控制面板高度。
+        // 定时分钟上限 90，90 以上仍可点右侧数值自由输入；两种定时模式互斥，
+        // 点左侧闹钟图标下方的模式文字切换并立即写入。
         ReadAloudTimerForm(
             config = ReadAloudTimerConfig(
                 mode = ReadAloudTimerMode.fromStorage(state.readAloudTimerMode),
@@ -125,30 +128,32 @@ fun ReadAloudContent(
             // 快捷预设与「定时到点后读完本章」已移到「朗读设置」设置面板
             showQuickPresets = false,
             showFinishCurrentChapterSwitch = false,
+            compact = true,
         )
-
-        Spacer(Modifier.height(12.dp))
 
         // 背景音乐总音量、跟随系统、多角色/配乐等一次性设定统一收进「朗读设置」面板；
         // 这里只留播放中随时要调的定时与语速，避免控制面板堆一排开关。
-        TinySliderSettingItem(
+        ReadAloudCompactSliderRow(
             title = stringResource(R.string.read_aloud_speed),
-            description = stringResource(R.string.read_aloud_speed_summary),
+            icon = Icons.Default.Speed,
             value = speedValue.coerceAtMost(speedSliderMax).toFloat(),
             valueRange = 0f..speedSliderMax.toFloat(),
             steps = (speedSliderMax - 1).coerceAtLeast(0),
-            initiallyExpanded = true,
-            inputRange = 0..speedMax,
-            onValueInput = { onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it)) },
-            // 输入超过滑杆上限时，数值胶囊仍显示真实倍率档位，滑块停在右端
-            valueFormat = { value ->
-                if (value >= speedSliderMax.toFloat() && speedValue > speedSliderMax) {
-                    speedValue.toString()
-                } else {
-                    value.roundToInt().toString()
-                }
-            },
             enabled = !state.readAloudTtsFollowSys,
+            inputRange = 0..speedMax,
+            inputInitialValue = speedValue,
+            onValueInput = { onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it)) },
+            // 输入超过滑杆上限时，数值仍显示真实倍率，滑块停在右端
+            valueLabel = { value ->
+                val effective = if (value >= speedSliderMax.toFloat() &&
+                    speedValue > speedSliderMax
+                ) {
+                    speedValue
+                } else {
+                    value.roundToInt()
+                }
+                "${formatReadAloudSpeedLabel(effective)}x"
+            },
             // 拖动中写设置会与外部 value 回流打架（滑块来回跳），松手才提交
             onValueChange = { speechRatePreview = it },
             onValueChangeFinished = {
@@ -160,7 +165,7 @@ fun ReadAloudContent(
             },
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

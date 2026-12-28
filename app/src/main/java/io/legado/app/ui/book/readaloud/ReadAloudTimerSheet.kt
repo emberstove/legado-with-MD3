@@ -1,26 +1,35 @@
 package io.legado.app.ui.book.readaloud
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlarmAdd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.domain.model.PlaybackTimer
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.MochiSheetLayout
 import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
-import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
+import io.legado.app.ui.widget.components.text.AppText
 import kotlin.math.roundToInt
 
 /**
@@ -64,13 +73,15 @@ fun ReadAloudTimerSheet(
             onSetChapters = onSetChapters,
             onSetFinishCurrentChapterAfterTimer = onSetFinishCurrentChapterAfterTimer,
             minuteSliderMax = READ_ALOUD_TIMER_MINUTE_SLIDER_MAX,
-            initiallyExpanded = true,
         )
     }
 }
 
 /**
  * 定时设置表单本体：既能装进弹层，也能直接内联到朗读控制面板，让拉条默认可见。
+ *
+ * [compact] 用于经典控制面板：省去独立的模式页签行，把「按时间 / 按章节」切换并入
+ * 左侧闹钟图标下方，与语速行一起保持「左图标 + 中拉条 + 右数值」的一行式高度。
  */
 @Composable
 fun ReadAloudTimerForm(
@@ -83,6 +94,7 @@ fun ReadAloudTimerForm(
     initiallyExpanded: Boolean = true,
     showQuickPresets: Boolean = true,
     showFinishCurrentChapterSwitch: Boolean = true,
+    compact: Boolean = false,
 ) {
     var minutesPreview by remember(config.minutes) {
         mutableFloatStateOf(config.minutes.toFloat())
@@ -93,20 +105,70 @@ fun ReadAloudTimerForm(
     // valueFormat 不是 @Composable 上下文，用 context 取文案（stringResource 在此不可用）
     val closeLabel = stringResource(R.string.close)
     val resources = LocalResources.current
-    // 两种定时互斥，切页签立即写入，不留「选了模式但没设值」的中间态
-    CardTabRow(
-        tabTitles = listOf(
-            stringResource(R.string.read_aloud_timer_by_minute),
-            stringResource(R.string.read_aloud_timer_by_chapter),
-        ),
-        selectedTabIndex = if (config.mode == ReadAloudTimerMode.Chapter) 1 else 0,
-        onTabSelected = { index ->
-            onSetMode(
-                if (index == 1) ReadAloudTimerMode.Chapter else ReadAloudTimerMode.Minute
+    val minuteLabel = stringResource(R.string.read_aloud_timer_by_minute)
+    val chapterLabel = stringResource(R.string.read_aloud_timer_by_chapter)
+    val modeSwitchLabel = stringResource(R.string.read_aloud_timer_mode)
+
+    if (!compact) {
+        // 两种定时互斥，切页签立即写入，不留「选了模式但没设值」的中间态
+        CardTabRow(
+            tabTitles = listOf(minuteLabel, chapterLabel),
+            selectedTabIndex = if (config.mode == ReadAloudTimerMode.Chapter) 1 else 0,
+            onTabSelected = { index ->
+                onSetMode(
+                    if (index == 1) ReadAloudTimerMode.Chapter else ReadAloudTimerMode.Minute
+                )
+            },
+        )
+        Spacer(modifier = Modifier.padding(top = 8.dp))
+    }
+
+    val leadingContent: @Composable () -> Unit = if (compact) {
+        {
+            Column(
+                modifier = Modifier
+                    .width(44.dp)
+                    .clickable(
+                        role = Role.Button,
+                        onClick = {
+                            onSetMode(
+                                if (config.mode == ReadAloudTimerMode.Chapter) {
+                                    ReadAloudTimerMode.Minute
+                                } else {
+                                    ReadAloudTimerMode.Chapter
+                                }
+                            )
+                        },
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AppIcon(
+                    imageVector = Icons.Default.AlarmAdd,
+                    contentDescription = "$modeSwitchLabel：${
+                        if (config.mode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel
+                    }",
+                    tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+                AppText(
+                    text = if (config.mode == ReadAloudTimerMode.Chapter) chapterLabel else minuteLabel,
+                    style = LegadoTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    } else {
+        {
+            AppIcon(
+                imageVector = Icons.Default.AlarmAdd,
+                contentDescription = modeSwitchLabel,
+                tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
             )
-        },
-    )
-    Spacer(modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+
     if (config.mode == ReadAloudTimerMode.Chapter) {
         val chapterPresets = listOf(0, 1, 2, 3, 5, 8, 10, 15, 20)
         val chapterDisplayEntries = chapterPresets.map { ch ->
@@ -134,21 +196,20 @@ fun ReadAloudTimerForm(
                 },
             )
         }
-        TinySliderSettingItem(
-            title = stringResource(R.string.read_aloud_timer_by_chapter),
-            description = stringResource(R.string.read_aloud_timer_chapter_summary),
+        ReadAloudCompactSliderRow(
+            title = chapterLabel,
             value = chaptersPreview.coerceIn(0f, PlaybackTimer.MAX_CHAPTERS.toFloat()),
             valueRange = 0f..PlaybackTimer.MAX_CHAPTERS.toFloat(),
             // 一章一档；0 保留给「关闭」
             steps = PlaybackTimer.MAX_CHAPTERS - 1,
-            stepSize = 1f,
-            initiallyExpanded = initiallyExpanded,
+            leadingContent = leadingContent,
             inputRange = 0..PlaybackTimer.MAX_CHAPTERS,
+            inputInitialValue = config.chapters,
             onValueInput = { chapters ->
                 chaptersPreview = chapters.toFloat()
                 onSetChapters(chapters)
             },
-            valueFormat = { value ->
+            valueLabel = { value ->
                 if (value == 0f) closeLabel
                 else resources.getString(R.string.timer_chapters, value.roundToInt())
             },
@@ -183,21 +244,20 @@ fun ReadAloudTimerForm(
                 },
             )
         }
-        TinySliderSettingItem(
-            title = stringResource(R.string.set_timer),
-            description = stringResource(R.string.timer_m, minuteSliderMax),
+        ReadAloudCompactSliderRow(
+            title = minuteLabel,
             value = minutesPreview.coerceIn(0f, minuteSliderMax.toFloat()),
             valueRange = 0f..minuteSliderMax.toFloat(),
             // 一分钟一档；0 保留给「关闭」
             steps = minuteSliderMax - 1,
-            stepSize = 1f,
-            initiallyExpanded = initiallyExpanded,
+            leadingContent = leadingContent,
             inputRange = 0..PlaybackTimer.MAX_MINUTES,
+            inputInitialValue = config.minutes,
             onValueInput = { minutes ->
                 minutesPreview = minutes.toFloat()
                 onSetMinutes(minutes)
             },
-            valueFormat = { value ->
+            valueLabel = { value ->
                 val shown = if (value >= minuteSliderMax.toFloat() &&
                     minutesPreview.roundToInt() > minuteSliderMax
                 ) {

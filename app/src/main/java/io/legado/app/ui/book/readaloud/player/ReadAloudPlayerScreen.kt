@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -71,7 +70,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -88,6 +86,7 @@ import io.legado.app.core.ui.player.PlayerMorphCover
 import io.legado.app.core.ui.player.TrackPlayerMorphCoverPage
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.model.readaloud.ReadAloudSpeedLimit
+import io.legado.app.ui.book.readaloud.ReadAloudCompactSliderRow
 import io.legado.app.ui.book.readaloud.ReadAloudTimerConfig
 import io.legado.app.ui.book.readaloud.ReadAloudTimerSheet
 import io.legado.app.ui.book.readaloud.ReadAloudVoiceSheet
@@ -96,15 +95,12 @@ import io.legado.app.ui.theme.hazeStyle.HazeLegado
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.util.rememberBlurBackdrop
 import io.legado.app.ui.widget.components.AppScaffold
-import io.legado.app.ui.widget.components.AppTextField
-import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.button.series.SmallAnimatedButton
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.player.AnimatedPlayPauseButton
-import io.legado.app.ui.widget.components.player.PlayerAdjustmentSlider
 import io.legado.app.ui.widget.components.player.PlayerBackground
 import io.legado.app.ui.widget.components.player.PlayerProgressSlider
 import io.legado.app.ui.widget.components.player.PlayerTocPage
@@ -729,8 +725,6 @@ private fun ReadAloudSpeedSheet(
     var speedPreview by remember(speedValue, speedMax) {
         mutableFloatStateOf(speedValue.coerceAtMost(speedMax).toFloat())
     }
-    var showInputDialog by remember { mutableStateOf(false) }
-    var inputText by remember { mutableStateOf("") }
     AppModalBottomSheet(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -744,15 +738,21 @@ private fun ReadAloudSpeedSheet(
             },
         )
         Spacer(Modifier.height(8.dp))
-        PlayerAdjustmentSlider(
+        ReadAloudCompactSliderRow(
             title = stringResource(R.string.read_aloud_adjust_speed),
+            icon = Icons.Default.Speed,
             value = speedPreview.coerceIn(
                 READ_ALOUD_SPEED_MIN.toFloat(),
                 speedMax.toFloat(),
             ),
-            valueLabel = "${formatReadAloudSpeedLabel(speedPreview.roundToInt().coerceAtMost(speedMax))}x",
-            startLabel = stringResource(R.string.fast_rewind),
-            endLabel = stringResource(R.string.fast_forward),
+            valueLabel = { value ->
+                val effective = if (value >= speedMax.toFloat() && speedValue > speedMax) {
+                    speedValue
+                } else {
+                    value.roundToInt()
+                }
+                "${formatReadAloudSpeedLabel(effective)}x"
+            },
             onValueChange = { speedPreview = it },
             onValueChangeFinished = {
                 onIntent(
@@ -764,41 +764,9 @@ private fun ReadAloudSpeedSheet(
             valueRange = READ_ALOUD_SPEED_MIN.toFloat()..speedMax.toFloat(),
             steps = (speedMax - READ_ALOUD_SPEED_MIN - 1).coerceAtLeast(0),
             enabled = !state.ttsFollowSys,
-            onValueLabelClick = {
-                inputText = speedValue.toString()
-                showInputDialog = true
-            },
-        )
-    }
-    if (showInputDialog) {
-        AppAlertDialog(
-            show = true,
-            onDismissRequest = { showInputDialog = false },
-            title = stringResource(R.string.read_aloud_adjust_speed),
-            content = {
-                AppTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    label = stringResource(R.string.read_aloud_adjust_speed),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmText = stringResource(R.string.ok),
-            confirmEnabled = inputText.toIntOrNull()?.let {
-                it in READ_ALOUD_SPEED_MIN..supportMax
-            } == true,
-            onConfirm = {
-                inputText.toIntOrNull()?.let { parsed ->
-                    if (parsed in READ_ALOUD_SPEED_MIN..supportMax) {
-                        onIntent(ReadAloudPlayerIntent.SetSpeed(parsed))
-                        showInputDialog = false
-                    }
-                }
-            },
-            dismissText = stringResource(R.string.cancel),
-            onDismiss = { showInputDialog = false },
+            inputRange = READ_ALOUD_SPEED_MIN..supportMax,
+            inputInitialValue = speedValue,
+            onValueInput = { onIntent(ReadAloudPlayerIntent.SetSpeed(it)) },
         )
     }
 }

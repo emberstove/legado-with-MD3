@@ -7,6 +7,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import io.legado.app.domain.model.readaloud.ReadAloudSplitSymbol
 import io.legado.app.domain.model.settings.ReadAloudContentSplitMode
 import io.legado.app.feature.readaloud.battery.ReadAloudBatteryOptimizationRoute
 import io.legado.app.feature.readaloud.overlay.ReadAloudOverlayPermissionRoute
+import io.legado.app.ui.book.readaloud.ReadAloudCompactSliderRow
 import io.legado.app.ui.book.read.ReadAloudSubPage
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookSheet
@@ -40,13 +43,13 @@ import io.legado.app.ui.widget.components.settingItem.SliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
-import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun ReadAloudConfigContent(
@@ -519,13 +522,13 @@ fun ReadAloudConfigContent(
                     )
                     // 从经典朗读控制面板移入：总音量是「背景音乐相对人声整体多响」，
                     // 与配乐库每条曲子的音量、段内音量相乘
-                    TinySliderSettingItem(
+                    ReadAloudCompactSliderRow(
                         title = stringResource(R.string.cast_bgm_master_volume),
+                        icon = Icons.AutoMirrored.Filled.VolumeUp,
                         value = state.bgmVolume * 100f,
                         valueRange = 0f..100f,
                         steps = 19,
-                        initiallyExpanded = true,
-                        valueFormat = { "${it.toInt()}%" },
+                        valueLabel = { "${it.roundToInt()}%" },
                         onValueChange = { bgmVolumePreview = it },
                         onValueChangeFinished = {
                             onIntent(ReadBookIntent.SetBgmVolume(bgmVolumePreview / 100f))
