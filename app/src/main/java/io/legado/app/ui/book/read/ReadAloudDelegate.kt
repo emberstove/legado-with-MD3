@@ -241,15 +241,23 @@ class ReadAloudDelegate(
         // currentProgress 为正在朗读的精确章内位置（onRangeStart 段内偏移上报），整段高亮落在当前段
         val chapterStart = speakingChapterStart.coerceAtLeast(0)
         if (speakingChapterIndex != ReadBook.durChapterIndex) {
-            // 跳到朗读位置属于朗读相关的页面移动，不能触发手动脱离
+            // 跳到朗读位置属于朗读相关的页面移动，不能触发手动脱离；
+            // 跨章加载完成会走 curPageChanged，必须保位，否则会按目标页首重新起播、
+            // 把正在读的句子换掉（与「全程不打断当前朗读」相悖）。
             BaseReadAloudService.withSpeechNavigation {
-                ReadBook.openChapter(speakingChapterIndex, chapterStart) {
+                ReadBook.openChapter(
+                    index = speakingChapterIndex,
+                    durChapterPos = chapterStart,
+                    preserveReadAloudPosition = true,
+                ) {
                     ReadBook.upTextChapterAloudSpan(chapterStart)
                 }
             }
         } else {
-            ReadBook.syncReadAloudPage(speakingChapterIndex, chapterStart)
-            ReadBook.upTextChapterAloudSpan(chapterStart)
+            BaseReadAloudService.withSpeechNavigation {
+                ReadBook.syncReadAloudPage(speakingChapterIndex, chapterStart)
+                ReadBook.upTextChapterAloudSpan(chapterStart)
+            }
         }
     }
 

@@ -2852,7 +2852,9 @@ class ReadBookController(
             BaseReadAloudService.pause -> {
                 // 滚动模式下同一页内可连续滚动多段而不触发 pageChanged，
                 // 暂停后恢复若仍按旧的朗读断点继续，会落在可见首行之前若干段。
-                val restartFromVisibleStart =
+                // 但开启「脱离提示」时手动翻页不接管朗读，恢复应继续原断点，
+                // 不能因为翻过页就把朗读位置换到当前可见首行。
+                val restartFromVisibleStart = !ReadBookConfig.readAloudDetachReminderEnabled &&
                     (pageChanged || ReadBook.isScroll) && readAloudFromComposeVisibleStart()
                 pageChanged = false
                 if (!restartFromVisibleStart) ReadAloud.resume(activity)

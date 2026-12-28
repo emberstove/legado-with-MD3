@@ -283,8 +283,12 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     }
 
     /**
-     * 页面回到朗读所在位置时自动恢复跟随：手动翻页脱离后，翻回朗读位置（同章同页）即视为重新跟随，
-     * 悬浮条随之消失；同时重绘朗读高亮（翻页时旧页高亮已被移除）。朗读服务自身驱动的页面移动不参与。
+     * 页面回到朗读所在位置时重绘朗读高亮（翻页时旧页高亮已被移除）。
+     *
+     * 只有在「脱离提示」关闭时才自动恢复跟随：开启时用户手动翻页的语义是「页面脱离朗读、
+     * 由「回到朗读位置」显式回位」，若仅因翻页落在朗读所在页就恢复跟随，随后任意一次
+     * 异步正文重载都会经 curPageChanged 重启朗读、把当前朗读位置换到页首。
+     * 朗读服务自身驱动的页面移动不参与。
      */
     private fun restoreReadAloudFollowIfBackOnPosition() {
         if (!isCurrentBookReadAloud || BaseReadAloudService.speechDrivingNavigation) return
@@ -294,7 +298,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             BaseReadAloudService.currentProgress.coerceAtLeast(0)
         ) ?: return
         if (speakingPage == durPageIndex) {
-            if (!readAloudSessionStore.state.value.followReadAloudPosition) {
+            if (!ReadBookConfig.readAloudDetachReminderEnabled &&
+                !readAloudSessionStore.state.value.followReadAloudPosition
+            ) {
                 readAloudSessionStore.restoreReadAloudFollow()
             }
             upTextChapterAloudSpan(BaseReadAloudService.currentProgress.coerceAtLeast(0))
