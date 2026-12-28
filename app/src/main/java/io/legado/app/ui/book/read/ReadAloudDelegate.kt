@@ -492,11 +492,12 @@ class ReadAloudDelegate(
     fun setTtsTimer(value: Int) {
         val timer = PlaybackTimer.normalize(value)
         ReadAloud.setTimer(context, timer)
-        // 两种定时运行时互斥：停掉章节倒计时，但保留已保存的章节配额，切回时可直接恢复
+        // 两种定时互斥：设分钟定时即切到分钟模式并清掉章节配额
         updateSettings {
             it.copy(
                 ttsTimer = timer,
                 timerMode = ReadAloudTimerMode.Minute.storageValue,
+                timerChapters = 0,
             )
         }
         ReadAloud.setTimerChapters(context, 0)
@@ -504,6 +505,7 @@ class ReadAloudDelegate(
             it.copy(
                 readAloudTtsTimer = timer,
                 readAloudTimerMode = ReadAloudTimerMode.Minute.storageValue,
+                readAloudTimerChapters = 0,
             )
         }
     }
@@ -515,11 +517,24 @@ class ReadAloudDelegate(
 
     fun setTimerMode(mode: ReadAloudTimerMode) {
         val prefs = readAloudSettingsRepository.currentSettings
-        // 只切换模式并同步对应定时器；两种模式的配额都保留，切回时不丢失原设置
-        updateSettings { it.copy(timerMode = mode.storageValue) }
-        ReadAloud.setTimer(context, if (mode == ReadAloudTimerMode.Minute) prefs.ttsTimer else 0)
-        ReadAloud.setTimerChapters(context, if (mode == ReadAloudTimerMode.Chapter) prefs.timerChapters else 0)
-        host.updateState { it.copy(readAloudTimerMode = mode.storageValue) }
+        val minutes = if (mode == ReadAloudTimerMode.Minute) prefs.ttsTimer else 0
+        val chapters = if (mode == ReadAloudTimerMode.Chapter) prefs.timerChapters else 0
+        updateSettings {
+            it.copy(
+                timerMode = mode.storageValue,
+                ttsTimer = minutes,
+                timerChapters = chapters,
+            )
+        }
+        ReadAloud.setTimer(context, minutes)
+        ReadAloud.setTimerChapters(context, chapters)
+        host.updateState {
+            it.copy(
+                readAloudTimerMode = mode.storageValue,
+                readAloudTtsTimer = minutes,
+                readAloudTimerChapters = chapters,
+            )
+        }
     }
 
     fun setTimerChapters(value: Int) {
@@ -529,14 +544,16 @@ class ReadAloudDelegate(
             it.copy(
                 timerChapters = chapters,
                 timerMode = ReadAloudTimerMode.Chapter.storageValue,
+                ttsTimer = 0,
             )
         }
-        // 切到章节模式要停掉正在跑的分钟倒计时，但保留已保存的分钟值
+        // 切到章节模式要同时停掉正在跑的分钟倒计时
         ReadAloud.setTimer(context, 0)
         host.updateState {
             it.copy(
                 readAloudTimerChapters = chapters,
                 readAloudTimerMode = ReadAloudTimerMode.Chapter.storageValue,
+                readAloudTtsTimer = 0,
             )
         }
     }
