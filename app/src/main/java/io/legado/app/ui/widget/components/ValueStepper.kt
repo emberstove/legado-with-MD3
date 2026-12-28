@@ -39,6 +39,8 @@ fun ValueStepper(
     stepSize: Float = 1f,
     showDecimal: Boolean = false,
     valueFormat: ((Float) -> String)? = null,
+    /** 点击中间数值胶囊的回调（用于弹出自由数字输入框）；为 null 时数值不可点。 */
+    onValueClick: (() -> Unit)? = null,
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
@@ -69,7 +71,8 @@ fun ValueStepper(
                 verticalPadding = 4.dp,
                 text = displayText,
                 backgroundColor = LegadoTheme.colorScheme.surfaceContainerHigh,
-                contentColor = LegadoTheme.colorScheme.onSurface
+                contentColor = LegadoTheme.colorScheme.onSurface,
+                onClick = onValueClick,
             )
         }
         ValueStepButton(

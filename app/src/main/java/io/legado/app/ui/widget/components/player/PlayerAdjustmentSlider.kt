@@ -30,6 +30,8 @@ fun PlayerAdjustmentSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     enabled: Boolean = true,
+    /** 点击右侧数值胶囊的回调（用于弹出自由数字输入框）。 */
+    onValueLabelClick: (() -> Unit)? = null,
 ) {
     NormalCard(
         modifier = Modifier
@@ -52,6 +54,7 @@ fun PlayerAdjustmentSlider(
                 )
                 TextCard(
                     text = valueLabel,
+                    onClick = onValueLabelClick,
                 )
             }
 

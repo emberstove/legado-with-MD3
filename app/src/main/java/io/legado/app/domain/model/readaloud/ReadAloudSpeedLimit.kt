@@ -14,6 +14,9 @@ object ReadAloudSpeedLimit {
     /** 系统 TTS 直读：沿用现有滑杆上限 8.5×。 */
     const val SYSTEM_TTS_MAX = 8.5f
 
+    /** 语速滑杆展示上限（档位 40 = 4.5×）；更高倍率仍可通过数字输入设置。 */
+    const val SLIDER_MAX = 40
+
     /**
      * 把倍率上限换算成 `ttsSpeechRate` 的滑杆档位。
      *

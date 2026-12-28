@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -70,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -94,6 +96,8 @@ import io.legado.app.ui.theme.hazeStyle.HazeLegado
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.util.rememberBlurBackdrop
 import io.legado.app.ui.widget.components.AppScaffold
+import io.legado.app.ui.widget.components.AppTextField
+import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.series.MediumPlainButton
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.button.series.SmallAnimatedButton
@@ -719,11 +723,14 @@ private fun ReadAloudSpeedSheet(
     onDismissRequest: () -> Unit,
     onIntent: (ReadAloudPlayerIntent) -> Unit,
 ) {
-    val speedMax = ReadAloudSpeedLimit.sliderMax(state.maxPlaybackSpeed)
-    val speedValue = state.speed.coerceIn(READ_ALOUD_SPEED_MIN, speedMax)
+    val supportMax = ReadAloudSpeedLimit.sliderMax(state.maxPlaybackSpeed)
+    val speedMax = minOf(ReadAloudSpeedLimit.SLIDER_MAX, supportMax)
+    val speedValue = state.speed.coerceIn(READ_ALOUD_SPEED_MIN, supportMax)
     var speedPreview by remember(speedValue, speedMax) {
-        mutableFloatStateOf(speedValue.toFloat())
+        mutableFloatStateOf(speedValue.coerceAtMost(speedMax).toFloat())
     }
+    var showInputDialog by remember { mutableStateOf(false) }
+    var inputText by remember { mutableStateOf("") }
     AppModalBottomSheet(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -755,8 +762,43 @@ private fun ReadAloudSpeedSheet(
                 )
             },
             valueRange = READ_ALOUD_SPEED_MIN.toFloat()..speedMax.toFloat(),
-            steps = speedMax - READ_ALOUD_SPEED_MIN - 1,
+            steps = (speedMax - READ_ALOUD_SPEED_MIN - 1).coerceAtLeast(0),
             enabled = !state.ttsFollowSys,
+            onValueLabelClick = {
+                inputText = speedValue.toString()
+                showInputDialog = true
+            },
+        )
+    }
+    if (showInputDialog) {
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { showInputDialog = false },
+            title = stringResource(R.string.read_aloud_adjust_speed),
+            content = {
+                AppTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    label = stringResource(R.string.read_aloud_adjust_speed),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmText = stringResource(R.string.ok),
+            confirmEnabled = inputText.toIntOrNull()?.let {
+                it in READ_ALOUD_SPEED_MIN..supportMax
+            } == true,
+            onConfirm = {
+                inputText.toIntOrNull()?.let { parsed ->
+                    if (parsed in READ_ALOUD_SPEED_MIN..supportMax) {
+                        onIntent(ReadAloudPlayerIntent.SetSpeed(parsed))
+                        showInputDialog = false
+                    }
+                }
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { showInputDialog = false },
         )
     }
 }

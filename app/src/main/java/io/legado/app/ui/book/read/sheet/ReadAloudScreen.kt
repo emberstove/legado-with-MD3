@@ -33,14 +33,16 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.model.readaloud.ReadAloudSpeedLimit
+import io.legado.app.ui.book.readaloud.ReadAloudTimerConfig
+import io.legado.app.ui.book.readaloud.ReadAloudTimerForm
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookUiState
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
-import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.widget.components.text.AppText
+import kotlin.math.roundToInt
 
 /**
  * 经典朗读控制面板的内容。
@@ -57,14 +59,14 @@ fun ReadAloudContent(
     onGoToBackground: () -> Unit,
     onOpenMainMenu: () -> Unit,
     onShowReadAloudConfig: () -> Unit,
-    onShowTimerSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ttsSpeechRate = state.readAloudTtsSpeechRate
     val speedMax = ReadAloudSpeedLimit.sliderMax(state.readAloudMaxPlaybackSpeed)
+    val speedSliderMax = minOf(ReadAloudSpeedLimit.SLIDER_MAX, speedMax)
     val speedValue = ttsSpeechRate.coerceIn(0, speedMax)
-    var speechRatePreview by remember(speedValue, speedMax) {
-        mutableFloatStateOf(speedValue.toFloat())
+    var speechRatePreview by remember(speedValue, speedSliderMax) {
+        mutableFloatStateOf(speedValue.coerceAtMost(speedSliderMax).toFloat())
     }
     // 总音量同样只在松手时提交：拖动中每像素写 prefs 并回灌会让滑块来回跳
     var bgmVolumePreview by remember(state.bgmVolume) {
@@ -112,29 +114,22 @@ fun ReadAloudContent(
 
         Spacer(Modifier.height(12.dp))
 
-        TinyClickableSettingItem(
-            title = stringResource(R.string.set_timer),
-            description = readAloudTimerSummary(state),
-            onClick = onShowTimerSettings,
+        // 定时拉条默认展开：分钟模式上限 90，90 以上仍可点数值输入或选预设；
+        // 两种定时模式互斥，由表单内部的页签切换并立即写入。
+        ReadAloudTimerForm(
+            config = ReadAloudTimerConfig(
+                mode = ReadAloudTimerMode.fromStorage(state.readAloudTimerMode),
+                minutes = state.readAloudTtsTimer,
+                chapters = state.readAloudTimerChapters,
+                finishCurrentChapterAfterTimer = state.readAloudFinishCurrentChapterAfterTimer,
+            ),
+            onSetMode = { onIntent(ReadBookIntent.SetReadAloudTimerMode(it.storageValue)) },
+            onSetMinutes = { onIntent(ReadBookIntent.SetReadAloudTtsTimer(it)) },
+            onSetChapters = { onIntent(ReadBookIntent.SetReadAloudTimerChapters(it)) },
+            onSetFinishCurrentChapterAfterTimer = {
+                onIntent(ReadBookIntent.SetFinishCurrentChapterAfterTimer(it))
+            },
         )
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MediumTonalButton(
-                onClick = { onIntent(ReadBookIntent.ReadAloudPrevChapter) },
-                text = stringResource(R.string.previous_chapter),
-                modifier = Modifier.weight(1f),
-            )
-            MediumTonalButton(
-                onClick = { onIntent(ReadBookIntent.ReadAloudNextChapter) },
-                text = stringResource(R.string.next_chapter),
-                modifier = Modifier.weight(1f),
-            )
-        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -167,16 +162,27 @@ fun ReadAloudContent(
         TinySliderSettingItem(
             title = stringResource(R.string.read_aloud_speed),
             description = stringResource(R.string.read_aloud_speed_summary),
-            value = speedValue.toFloat(),
-            valueRange = 0f..speedMax.toFloat(),
-            steps = speedMax - 1,
+            value = speedValue.coerceAtMost(speedSliderMax).toFloat(),
+            valueRange = 0f..speedSliderMax.toFloat(),
+            steps = (speedSliderMax - 1).coerceAtLeast(0),
+            initiallyExpanded = true,
+            inputRange = 0..speedMax,
+            onValueInput = { onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it)) },
+            // 输入超过滑杆上限时，数值胶囊仍显示真实倍率档位，滑块停在右端
+            valueFormat = { value ->
+                if (value >= speedSliderMax.toFloat() && speedValue > speedSliderMax) {
+                    speedValue.toString()
+                } else {
+                    value.roundToInt().toString()
+                }
+            },
             enabled = !state.readAloudTtsFollowSys,
             // 拖动中写设置会与外部 value 回流打架（滑块来回跳），松手才提交
             onValueChange = { speechRatePreview = it },
             onValueChangeFinished = {
                 onIntent(
                     ReadBookIntent.SetReadAloudTtsSpeechRate(
-                        speechRatePreview.toInt().coerceAtMost(speedMax)
+                        speechRatePreview.toInt().coerceAtMost(speedSliderMax)
                     )
                 )
             },
@@ -215,22 +221,6 @@ fun ReadAloudContent(
             )
         }
     }
-}
-
-/**
- * 定时入口的摘要：按当前模式显示剩余分钟或剩余章数，未开启显示「关闭」。
- */
-@Composable
-private fun readAloudTimerSummary(state: ReadBookUiState): String = when {
-    state.readAloudTimerMode == ReadAloudTimerMode.Chapter.storageValue &&
-            state.readAloudTimerChapters > 0 ->
-        stringResource(R.string.timer_chapters, state.readAloudTimerChapters)
-
-    state.readAloudTimerMode == ReadAloudTimerMode.Minute.storageValue &&
-            state.readAloudTtsTimer > 0 ->
-        stringResource(R.string.timer_m, state.readAloudTtsTimer)
-
-    else -> stringResource(R.string.close)
 }
 
 @Composable

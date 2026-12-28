@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -66,7 +68,9 @@ import io.legado.app.ui.theme.ComposeEngine
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AccentColorButton
 import io.legado.app.ui.widget.components.AppSlider
+import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.TinySwitch
+import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.ValueStepper
 import io.legado.app.ui.widget.components.card.CompactCardCornerRadius
 import io.legado.app.ui.widget.components.card.NormalCard
@@ -76,6 +80,7 @@ import io.legado.app.ui.widget.components.menu.AppChoiceDropdown
 import io.legado.app.ui.widget.components.menu.AppChoiceOption
 import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.widget.components.text.AppText
+import kotlin.math.roundToInt
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -324,10 +329,17 @@ fun TinySliderSettingItem(
      * 打架，表现为滑块来回跳。
      */
     onValueChangeFinished: () -> Unit = {},
+    /** 拉条默认是否展开；朗读定时/语速等高频项设为 true，免去再点一次展开。 */
+    initiallyExpanded: Boolean = false,
+    /** 非 null 时点击中间数值胶囊可弹出输入框，允许自由输入超出滑块上限的整数。 */
+    inputRange: IntRange? = null,
+    onValueInput: ((Int) -> Unit)? = null,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var sliderValue by remember(value) { mutableFloatStateOf(value) }
-    var displayValue by remember(value) { mutableFloatStateOf(value) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    var sliderValue by remember(value) { mutableFloatStateOf(value.coerceIn(valueRange)) }
+    var displayValue by remember(value) { mutableFloatStateOf(value.coerceIn(valueRange)) }
+    var showInputDialog by remember { mutableStateOf(false) }
+    var inputText by remember { mutableStateOf("") }
     val dragState = LocalSliderDragState.current
 
     TinySettingItem(
@@ -357,6 +369,14 @@ fun TinySliderSettingItem(
                 stepSize = stepSize,
                 showDecimal = showDecimal,
                 valueFormat = valueFormat,
+                onValueClick = if (inputRange != null && onValueInput != null) {
+                    {
+                        inputText = displayValue.roundToInt().toString()
+                        showInputDialog = true
+                    }
+                } else {
+                    null
+                },
             )
         },
         expandContent = {
@@ -383,10 +403,41 @@ fun TinySliderSettingItem(
     )
 
     LaunchedEffect(value) {
-        if (!expanded) {
-            sliderValue = value
-            displayValue = value
+        // 展开状态下（默认展开的项）同样要跟随外部值变化，但拖动中跳过以免滑块回跳
+        if (!expanded || dragState?.isDragging != true) {
+            sliderValue = value.coerceIn(valueRange)
+            displayValue = value.coerceIn(valueRange)
         }
+    }
+
+    if (showInputDialog && inputRange != null && onValueInput != null) {
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { showInputDialog = false },
+            title = title,
+            content = {
+                AppTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    label = title,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmText = stringResource(R.string.ok),
+            confirmEnabled = inputText.toIntOrNull()?.let { it in inputRange } == true,
+            onConfirm = {
+                inputText.toIntOrNull()?.let { parsed ->
+                    if (parsed in inputRange) {
+                        onValueInput(parsed)
+                        showInputDialog = false
+                    }
+                }
+            },
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { showInputDialog = false },
+        )
     }
 }
 
