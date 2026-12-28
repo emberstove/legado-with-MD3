@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.data.repository.ReadPreferences
 import io.legado.app.data.repository.ReadSettingsRepository
+import io.legado.app.feature.reader.core.transition.ReaderAutoPagePolicy
 import io.legado.app.ui.book.read.ConfigUpdate
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.readaloud.ReadAloudCompactSliderRow
@@ -33,8 +34,8 @@ import io.legado.app.ui.widget.components.text.AppText
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
-private const val AutoReadSpeedMin = 1
-private const val AutoReadSpeedMax = 90
+private val AutoReadSpeedMin = ReaderAutoPagePolicy.MIN_SPEED_SECONDS
+private val AutoReadSpeedMax = ReaderAutoPagePolicy.MAX_SPEED_SECONDS
 
 @Composable
 fun AutoReadSheet(

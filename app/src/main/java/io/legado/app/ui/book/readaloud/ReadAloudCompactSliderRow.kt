@@ -110,7 +110,9 @@ fun ReadAloudCompactSliderRow(
     inCard: Boolean = true,
     showTopDivider: Boolean = false,
 ) {
-    var sliderValue by remember(value) { mutableFloatStateOf(value.coerceIn(valueRange)) }
+    // 记住键用 valueRange 而非 value：外部值回流统一走下面的 LaunchedEffect，
+    // 否则拖动中实时写回设置会直接重建 sliderValue，绕过 !isDragging 防回跳保护。
+    var sliderValue by remember(valueRange) { mutableFloatStateOf(value.coerceIn(valueRange)) }
     var isDragging by remember { mutableStateOf(false) }
     var showInputDialog by remember { mutableStateOf(false) }
     var inputText by remember { mutableStateOf("") }
@@ -316,10 +318,17 @@ private fun ReadAloudCompactSlider(
                         if (next != currentValue) currentOnChange(next)
                     }
                     emitAt(down.position.x)
+                    // 只跟踪当前主指针：多指时第二指不该抢走滑杆，
+                    // 主指抬起而仍有其它手指按下时平滑接管，避免手势悬空到全部抬起才回调。
+                    var activePointerId = down.id
                     do {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: break
-                        if (change.pressed) emitAt(change.position.x)
+                        var change = event.changes.firstOrNull { it.id == activePointerId }
+                        if (change == null || !change.pressed) {
+                            change = event.changes.firstOrNull { it.pressed } ?: break
+                            activePointerId = change.id
+                        }
+                        emitAt(change.position.x)
                     } while (event.changes.any { it.pressed })
                     currentOnFinish()
                 }

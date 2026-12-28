@@ -7,10 +7,15 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -101,6 +107,10 @@ private fun cacheCoverAspectRatio(path: String, aspectRatio: Float) {
  */
 internal fun sharedCoverSourceRadius(sharedCoverKey: String?): Dp? =
     sharedCoverKey?.let { sharedCoverRadiusCache[it] }
+
+/** 共享封面转场两端共用的临界阻尼弹簧，避免封面侧与正文侧收敛曲线不对称。 */
+internal val sharedCoverBoundsSpring: FiniteAnimationSpec<Rect> =
+    spring(dampingRatio = 1f, stiffness = 380f)
 
 @Composable
 internal fun usesDefaultBookCover(path: String?): Boolean {
@@ -186,6 +196,10 @@ fun BookCoverImage(
                     Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(sharedCoverKey),
                         animatedVisibilityScope = animatedVisibilityScope,
+                        // 与正文侧 fadeOut(240ms) + 380f 弹簧对齐：
+                        // 退回书架时封面不再慢半拍，消除「正文已收尾、封面还在飘」的顿感。
+                        enter = fadeIn(animationSpec = tween(180)),
+                        boundsTransform = BoundsTransform { _, _ -> sharedCoverBoundsSpring },
                     )
                 } else {
                     Modifier

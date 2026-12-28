@@ -788,7 +788,9 @@ fun MainScreen(
                                 }
                             ),
                         userScrollEnabled = true,
-                        beyondViewportPageCount = 4
+                        // 5 个主 tab 原本全常驻组合；降到 2 只保留相邻页预热，
+                        // 减轻切 tab 与开书时的常驻测量/内存压力，功能不变。
+                        beyondViewportPageCount = 2
                     ) { page ->
                         val destination = destinations.getOrNull(page) ?: return@HorizontalPager
                         val pageLifecycleOwner = rememberMainPageLifecycleOwner(

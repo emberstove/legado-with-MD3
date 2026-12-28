@@ -980,12 +980,28 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                                     enabled = navigationAnimationEnabled,
                                 ) ?: ((slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                    animationSpec = tween(easing = FastOutSlowInEasing),
+                                    animationSpec = tween(
+                                        durationMillis = NAV_SLIDE_DURATION_MILLIS,
+                                        easing = FastOutSlowInEasing
+                                    ),
                                     initialOffset = { fullWidth -> -fullWidth / 4 }
-                                ) + fadeIn(animationSpec = tween(easing = LinearOutSlowInEasing))) togetherWith (scaleOut(
+                                ) + fadeIn(
+                                    animationSpec = tween(
+                                        durationMillis = NAV_FADE_DURATION_MILLIS,
+                                        easing = LinearOutSlowInEasing
+                                    )
+                                )) togetherWith (scaleOut(
                                     targetScale = 0.8f,
-                                    animationSpec = tween(easing = FastOutSlowInEasing)
-                                ) + fadeOut(animationSpec = tween())))
+                                    animationSpec = tween(
+                                        durationMillis = NAV_SLIDE_DURATION_MILLIS,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) + fadeOut(
+                                    animationSpec = tween(
+                                        durationMillis = NAV_FADE_DURATION_MILLIS,
+                                        easing = LinearOutSlowInEasing
+                                    )
+                                )))
                             },
                             onBack = { MainNavigator.navigateBack(this@MainActivity, backStack) },
                             entryProvider = mainEntryProvider(

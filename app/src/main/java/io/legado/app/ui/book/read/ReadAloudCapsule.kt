@@ -179,12 +179,25 @@ fun ReadAloudCapsule(
         label = "capsuleExpansion",
     )
     val currentWindowPositionChanged by rememberUpdatedState(onWindowPositionChanged)
-    LaunchedEffect(settledOffsetX, offsetY, density, expansion) {
-        currentWindowPositionChanged?.invoke(
-            settledOffsetX / density.density,
-            offsetY / density.density,
-            expansion
-        )
+    LaunchedEffect(density, onWindowPositionChanged == null) {
+        var lastSyncNanos = 0L
+        snapshotFlow { Triple(settledOffsetX, offsetY, expansion) }
+            .collect { (x, y, expansionValue) ->
+                val callback = currentWindowPositionChanged ?: return@collect
+                val animating = expansionValue > 0f && expansionValue < 1f
+                val now = System.nanoTime()
+                // expansion 动画期间每帧都会触发系统窗口布局事务；胶囊尺寸变化由宿主的
+                // OnLayoutChangeListener 自行跟随，这里按 ~30fps 同步贴边偏移即可。
+                // 拖动/边缘吸附与动画起止帧（0f/1f）仍即时上报，不损失落位精度。
+                if (!animating || now - lastSyncNanos >= 32_000_000L) {
+                    callback(
+                        x / density.density,
+                        y / density.density,
+                        expansionValue,
+                    )
+                    lastSyncNanos = now
+                }
+            }
     }
 
     // Auto-collapse timer
@@ -366,10 +379,14 @@ private fun CapsuleContent(
         val mutedColor = capsuleMutedColor()
         val coverMorph = LocalReadAloudMorph.current
         val coverDensity = LocalDensity.current
-        // 旋转不改变布局；角度不能只依赖 onGloballyPositioned 更新。
+        // 旋转不改变布局；角度只在形变期间上报给宿主（形变进度每帧变化），
+        // 静止播放时不再每帧写形变宿主状态，避免持续触发宿主重组。
+        // 形变开始/收起的第一帧 progress 即离开 0/1，读到的始终是当下最新角度，不会跳角。
         LaunchedEffect(coverMorph, coverRotation) {
             val target = coverMorph ?: return@LaunchedEffect
-            snapshotFlow { coverRotation.value }.collect { target.reportCoverRotation(it) }
+            snapshotFlow { target.progress.value }.collect { progress ->
+                if (progress > 0f) target.reportCoverRotation(coverRotation.value)
+            }
         }
         BookCoverImage(
             name = bookName,

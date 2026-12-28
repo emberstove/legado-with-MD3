@@ -6,9 +6,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -24,6 +21,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import io.legado.app.ui.widget.components.image.cover.sharedCoverBoundsSpring
 import io.legado.app.ui.widget.components.image.cover.sharedCoverSourceRadius
 
 /**
@@ -67,11 +65,11 @@ fun Modifier.readerSharedBounds(
             // 进入只留很短的淡入：这块面要读起来是「不透明的板子」，长淡入会一路透出书架，
             // 展开的就成了淡出的一张纸而不是一块板。
             enter = fadeIn(animationSpec = tween(140)),
-            // 返回书架时把正文压在封面之上：封面那一侧的 sharedBounds 用的是库默认 fadeIn()（spring），
-            // 几百毫秒就满了；正文淡出与 nav3 的 PopTransition 对齐到 240ms，让退回更利落，
+            // 返回书架时把正文压在封面之上：封面侧已显式 fadeIn(180ms)，
+            // 正文淡出与 nav3 的 PopTransition 对齐到 240ms，两端收尾同步且退回更利落，
             // 同时保留「边缩小边让正文化掉、露出封面」的观感，不做瞬时切换。
             exit = fadeOut(animationSpec = tween(240)),
-            boundsTransform = BoundsTransform { _, _ -> readerBoundsSpring },
+            boundsTransform = BoundsTransform { _, _ -> sharedCoverBoundsSpring },
             resizeMode = ResizeMode.scaleToBounds(ContentScale.None, Alignment.TopStart),
             zIndexInOverlay = 1f,
             clipInOverlayDuringTransition = OverlayClip(clipShape),
@@ -95,7 +93,3 @@ private class AnimatedCornerShape(private val radiusDp: () -> Float) : Shape {
         return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, radiusPx, radiusPx))
     }
 }
-
-/** 临界阻尼弹簧；刚度提高以缩短退回书架时共享边界的收敛时间，不产生回弹。 */
-private val readerBoundsSpring: FiniteAnimationSpec<Rect> =
-    spring(dampingRatio = 1f, stiffness = 380f)

@@ -205,10 +205,11 @@ class ReadAloudMorphState(
     }
 
     /**
-     * 上报封面起点。矩形同样只在进度 0 时冻结；旋转角**每次都写**。
+     * 上报封面起点。矩形同样只在进度 0 时冻结；旋转角只在形变进行中同步。
      *
      * 旋转角是例外：胶囊封面在形变全程仍在转，飞行封面必须跟着它，落地那一刻才接得上
-     * （胶囊自己的封面是同一角度）。冻结它反而会在收尾时看到一次跳角。
+     * （胶囊自己的封面是同一角度）。冻结它反而会在收尾时看到一次跳角；
+     * 但非形变期间（包含胶囊自身展开/收起）没有飞行封面，不必每帧写一个宿主状态。
      */
     fun reportCoverStart(
         bounds: Rect,
@@ -221,7 +222,7 @@ class ReadAloudMorphState(
             if (coverStartBounds != bounds) coverStartBounds = bounds
             coverStartCornerRadiusPx = cornerRadiusPx
         }
-        reportCoverRotation(rotationDeg)
+        if (progress.value > 0f) reportCoverRotation(rotationDeg)
     }
 
     /** 旋转不触发布局回调，独立同步当前角度，保留已冻结的几何起点。 */

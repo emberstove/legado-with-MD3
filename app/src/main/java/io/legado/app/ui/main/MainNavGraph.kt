@@ -230,17 +230,17 @@ private fun readerEntryMetadata(predictiveBackEnabled: Boolean) = metadata {
 }
 
 
-/** 详情页更快一档：它是「打开一本书」的第二段，下面还压着阅读页。 */
+/** 详情页更快一档：它是「打开一本书」的第二段，下面还压着阅读页，与阅读页退回节奏对齐。 */
 private fun bookInfoEntryMetadata(predictiveBackEnabled: Boolean) = metadata {
     put(NavDisplay.TransitionKey) {
-        fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+        fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))
     }
     put(NavDisplay.PopTransitionKey) {
-        fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+        fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))
     }
     if (predictiveBackEnabled) {
         put(NavDisplay.PredictivePopTransitionKey) { _ ->
-            fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+            fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))
         }
     }
 }

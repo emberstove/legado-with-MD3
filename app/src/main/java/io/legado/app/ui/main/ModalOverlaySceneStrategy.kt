@@ -29,8 +29,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-internal const val NAV_SLIDE_DURATION_MILLIS = 480
-internal const val NAV_FADE_DURATION_MILLIS = 360
+/** 全局默认导航转场：与阅读页/详情页的加速节奏对齐，减少普通页面切换的发黏感。 */
+internal const val NAV_SLIDE_DURATION_MILLIS = 280
+internal const val NAV_FADE_DURATION_MILLIS = 200
 
 /** Keeps parent destinations composed beneath a Nav3 overlay scene. */
 class ModalOverlaySceneStrategy(
