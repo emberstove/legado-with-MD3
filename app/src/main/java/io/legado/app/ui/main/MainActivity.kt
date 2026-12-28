@@ -704,8 +704,13 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                 audioPlayerVisible = false
                 // 当前宿主响应 visible=false 完成收起，避免两个协程争用 Animatable。
                 // 形变宿主语料未回落时不能一直握着互斥锁，否则后续所有播放页入口都会卡死。
-                withTimeoutOrNull(1000L) {
+                val collapsed = withTimeoutOrNull(1000L) {
                     snapshotFlow { readAloudMorph.progress.value }.first { it <= 0f }
+                    true
+                }
+                // 超时仍未回落时先强制归零（同时取消旧动画），再展开新播放页，避免叠一帧。
+                if (collapsed == null) {
+                    readAloudMorph.progress.snapTo(0f)
                 }
             }
             playerSource = source

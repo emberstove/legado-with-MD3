@@ -670,6 +670,9 @@ class ReadBookViewModel(
         collectEventBus()
         collectReaderSession()
         collectReadStyle()
+        // 按钮配置提前到开书时后台预热，避免首次唤出菜单时按钮列表空窗；
+        // 三次 SP 读全在 IO 线程，不占冷启动首滑的 UI 帧。
+        buttonConfigDelegate.refresh()
         readingProgressSyncDelegate.start()
         replaceRuleDelegate.start()
     }
@@ -678,7 +681,6 @@ class ReadBookViewModel(
     fun onReaderEntranceSettled() {
         if (deferredReaderFeaturesStarted) return
         deferredReaderFeaturesStarted = true
-        buttonConfigDelegate.refresh()
         readAloudDelegate.collectPreferences()
         bookmarkDelegate.start()
         execute { readAloudDelegate.syncConfiguredTtsVoices() }

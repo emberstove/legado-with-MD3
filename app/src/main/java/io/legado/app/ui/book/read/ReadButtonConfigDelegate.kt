@@ -32,11 +32,15 @@ class ReadButtonConfigDelegate(
         fun applyConfigUpdate(update: ConfigUpdate)
     }
 
+    /** 用户在读配置期间主动改写过按钮配置时，阻止旧的 SP 快照回写覆盖新配置。 */
+    @Volatile private var saveGeneration = 0
+
     /**
      * 从 SharedPreferences 读回按钮配置，刷进 menuConfig。
-     * 首次交互才触发，三次 SP 读放后台线程，避免落在冷启动第一下上滑的 UI 帧上。
+     * 打开阅读页时即后台预热，三次 SP 读不占 UI 帧，首次唤出菜单时按钮已就位。
      */
     fun refresh() {
+        val startedGeneration = saveGeneration
         scope.launch(Dispatchers.IO) {
             val titleBarButtons = loadButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
             val bottomBarButtons = loadButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
@@ -46,6 +50,7 @@ class ReadButtonConfigDelegate(
                 defaultEnabled = DEFAULT_TITLE_BAR_ACTION_IDS,
             )
             withContext(Dispatchers.Main) {
+                if (saveGeneration != startedGeneration) return@withContext
                 host.updateMenuConfig {
                     it.copy(
                         titleBarButtons = titleBarButtons.toImmutableList(),
@@ -58,12 +63,14 @@ class ReadButtonConfigDelegate(
     }
 
     fun saveTitleBarButtons(items: List<ReadBookButtonConfigItem>) {
+        saveGeneration++
         val normalized = normalizeButtonConfig(items)
         saveButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY, normalized)
         host.updateMenuConfig { it.copy(titleBarButtons = normalized.toImmutableList()) }
     }
 
     fun saveMenuButtons(items: List<ReadBookButtonConfigItem>) {
+        saveGeneration++
         val normalized = normalizeButtonConfig(items)
         saveButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY, normalized)
         host.updateMenuConfig { it.copy(bottomBarButtons = normalized.toImmutableList()) }
@@ -71,6 +78,7 @@ class ReadButtonConfigDelegate(
 
     /** 保存顶栏按钮的顺序与开关。 */
     fun saveTitleBarActions(items: List<ReadBookButtonConfigItem>) {
+        saveGeneration++
         val normalized = normalizeButtonConfig(items)
         saveButtonConfig(TITLE_BAR_ACTION_PREFS, TITLE_BAR_ACTION_KEY, normalized)
         host.updateMenuConfig { it.copy(titleBarActions = normalized.toImmutableList()) }
