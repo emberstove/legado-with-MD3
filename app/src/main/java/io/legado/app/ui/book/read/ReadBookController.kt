@@ -422,6 +422,7 @@ class ReadBookController(
     private val _readerPageWindow = MutableStateFlow(ReaderPageWindow())
     val readerPageWindow = _readerPageWindow.asStateFlow()
     private val readerEntranceSettled = MutableStateFlow(false)
+    private val readerInteractionStarted = MutableStateFlow(false)
     private val _readerPaginationError = MutableStateFlow<String?>(null)
     val readerPaginationError = _readerPaginationError.asStateFlow()
     private val _readerBackground = MutableStateFlow(
@@ -607,10 +608,21 @@ class ReadBookController(
     /**
      * Pagination and background preparation continue during navigation, but their observable
      * Compose state is committed only after the reader entrance transition is idle.
+     * 一旦用户开始触摸阅读页，交互优先于转场：立刻放行等待中的分页提交与状态发布，
+     * 避免"刚进页面就滑动"时邻页尚未就绪、手势被拒或弹回。
      */
     fun onReaderEntranceStateChanged(settled: Boolean) {
-        readerEntranceSettled.value = settled
-        readerSessionViewModel.onEntranceStateChanged(settled)
+        val effectiveSettled = settled || readerInteractionStarted.value
+        readerEntranceSettled.value = effectiveSettled
+        readerSessionViewModel.onEntranceStateChanged(effectiveSettled)
+    }
+
+    /** 首次触摸/翻页交互立即解除进入转场闸门，后续 settled 回调保持幂等。 */
+    fun onReaderInteractionStarted() {
+        if (readerInteractionStarted.value) return
+        readerInteractionStarted.value = true
+        onReaderEntranceStateChanged(true)
+        viewModel.onReaderEntranceSettled()
     }
 
     private fun publishReaderRenderState() {
@@ -1765,7 +1777,8 @@ class ReadBookController(
                 }
             }
             // Keep streamed current pages responsive; defer only the complete batch's Main work.
-            // The timeout also covers direct entries whose entrance callback never settles.
+            // The timeout also covers direct entries whose entrance callback never settles, and
+            // readerEntranceSettled turns true immediately on the first user interaction.
             ReaderPerfTrace.suspendSection("pagination.wait-for-entrance") {
                 withTimeoutOrNull(400L) { readerEntranceSettled.first { it } }
             }
@@ -2048,6 +2061,7 @@ class ReadBookController(
     }
 
     fun screenOffTimerStart() {
+        onReaderInteractionStarted()
         onScreenOffTimerStart?.invoke() ?: screenOffTimerStartInternal()
     }
 
@@ -3013,7 +3027,10 @@ class ReadBookController(
     }
 
     /** 手势释放决定翻页时提前让朗读脱离，胶囊无需等翻页动画收尾。 */
-    fun onComposeManualPageTurnIntent() = ReadBook.onComposeManualPageTurnIntent()
+    fun onComposeManualPageTurnIntent() {
+        onReaderInteractionStarted()
+        ReadBook.onComposeManualPageTurnIntent()
+    }
 
     /**
      * Completes a transition already animated by the Compose renderer.

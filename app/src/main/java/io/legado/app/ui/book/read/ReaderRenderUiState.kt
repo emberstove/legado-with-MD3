@@ -24,7 +24,13 @@ class ReaderSessionViewModel : ViewModel() {
     private var entranceSettled = false
 
     fun submit(state: ReaderRenderUiState) {
-        pendingState = state.copy(redrawRevision = _uiState.value.redrawRevision)
+        // 页窗口与背景由直发路径实时推进；这里只提交错误态等其余字段，
+        // 避免入口转场期间用旧快照覆盖 pendingState，在 settled 时把已翻好的页回退。
+        pendingState = state.copy(
+            pageWindow = pendingState.pageWindow,
+            background = pendingState.background,
+            redrawRevision = _uiState.value.redrawRevision,
+        )
         if (entranceSettled) _uiState.value = pendingState
     }
 
