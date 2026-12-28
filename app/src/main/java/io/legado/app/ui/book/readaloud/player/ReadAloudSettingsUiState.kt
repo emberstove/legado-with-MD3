@@ -28,6 +28,7 @@ enum class ReadAloudConfigOption {
     BgmAssign,
     BgmVolume,
     TtsFollowSys,
+    FinishCurrentChapterAfterTimer,
     ReadChapterTitle,
     ContentSplit,
     PreDownloadNum,
@@ -59,6 +60,8 @@ data class ReadAloudSettingsUiState(
     val bgmVolume: Float = 1f,
     /** 朗读语速是否跟随系统，与阅读器朗读设置面板共用同一份存储。 */
     val ttsFollowSys: Boolean = true,
+    /** 分钟定时到点后是否读完本章再停。 */
+    val readAloudFinishCurrentChapterAfterTimer: Boolean = false,
     /** 每章开头是否朗读章节标题；与正文标题是否显示无关。 */
     val readChapterTitle: Boolean = true,
     val readAloudContentSplitMode: String = "default",

@@ -866,6 +866,7 @@ private fun ReadBookMenuSurface(
                             title = stringResource(R.string.aloud_config),
                             maxHeight = maxHeight,
                             scrollContent = true,
+                            showHeader = false,
                             bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,
                             onBack = { onIntent(ReadBookIntent.ReadMenuBack) },
                         ) {
@@ -928,6 +929,7 @@ private fun ReadBookMenuRoutePage(
     scrollContent: Boolean = false,
     bottomPadding: Dp = 0.dp,
     animateSize: Boolean = true,
+    showHeader: Boolean = true,
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -938,27 +940,29 @@ private fun ReadBookMenuRoutePage(
             .let { if (animateSize) it.animateContentSize() else it }
             .padding(top = 16.dp, bottom = 16.dp + bottomPadding),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SmallTonalButton(
-                onClick = onBack,
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-            )
-            AppText(
-                text = title,
+        if (showHeader) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-                style = LegadoTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.width(48.dp))
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SmallTonalButton(
+                    onClick = onBack,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                )
+                AppText(
+                    text = title,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
+                    style = LegadoTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(48.dp))
+            }
         }
 
         if (scrollContent) {

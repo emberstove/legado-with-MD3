@@ -81,6 +81,8 @@ fun ReadAloudTimerForm(
     onSetFinishCurrentChapterAfterTimer: (Boolean) -> Unit,
     minuteSliderMax: Int = READ_ALOUD_TIMER_MINUTE_SLIDER_MAX,
     initiallyExpanded: Boolean = true,
+    showQuickPresets: Boolean = true,
+    showFinishCurrentChapterSwitch: Boolean = true,
 ) {
     var minutesPreview by remember(config.minutes) {
         mutableFloatStateOf(config.minutes.toFloat())
@@ -116,20 +118,22 @@ fun ReadAloudTimerForm(
         val currentChaptersDisplay = if (currentChapters == 0) closeLabel
         else resources.getString(R.string.timer_chapters, currentChapters)
 
-        TinyDropdownSettingItem(
-            title = stringResource(R.string.timer_preset_duration),
-            selectedValue = currentChapters.toString(),
-            selectedDisplay = currentChaptersDisplay,
-            displayEntries = chapterDisplayEntries,
-            entryValues = chapterEntryValues,
-            modifier = Modifier.padding(bottom = 4.dp),
-            color = LegadoTheme.colorScheme.surfaceContainerHigh,
-            onValueChange = { valueStr ->
-                val chapters = valueStr.toIntOrNull() ?: 0
-                chaptersPreview = chapters.toFloat()
-                onSetChapters(chapters)
-            },
-        )
+        if (showQuickPresets) {
+            TinyDropdownSettingItem(
+                title = stringResource(R.string.timer_preset_duration),
+                selectedValue = currentChapters.toString(),
+                selectedDisplay = currentChaptersDisplay,
+                displayEntries = chapterDisplayEntries,
+                entryValues = chapterEntryValues,
+                modifier = Modifier.padding(bottom = 4.dp),
+                color = LegadoTheme.colorScheme.surfaceContainerHigh,
+                onValueChange = { valueStr ->
+                    val chapters = valueStr.toIntOrNull() ?: 0
+                    chaptersPreview = chapters.toFloat()
+                    onSetChapters(chapters)
+                },
+            )
+        }
         TinySliderSettingItem(
             title = stringResource(R.string.read_aloud_timer_by_chapter),
             description = stringResource(R.string.read_aloud_timer_chapter_summary),
@@ -163,20 +167,22 @@ fun ReadAloudTimerForm(
         val currentMinutesDisplay = if (currentMinutes == 0) closeLabel
         else resources.getString(R.string.timer_m, currentMinutes)
 
-        TinyDropdownSettingItem(
-            title = stringResource(R.string.timer_preset_duration),
-            selectedValue = currentMinutes.toString(),
-            selectedDisplay = currentMinutesDisplay,
-            displayEntries = minuteDisplayEntries,
-            entryValues = minuteEntryValues,
-            modifier = Modifier.padding(bottom = 4.dp),
-            color = LegadoTheme.colorScheme.surfaceContainerHigh,
-            onValueChange = { valueStr ->
-                val minutes = valueStr.toIntOrNull() ?: 0
-                minutesPreview = minutes.toFloat()
-                onSetMinutes(minutes)
-            },
-        )
+        if (showQuickPresets) {
+            TinyDropdownSettingItem(
+                title = stringResource(R.string.timer_preset_duration),
+                selectedValue = currentMinutes.toString(),
+                selectedDisplay = currentMinutesDisplay,
+                displayEntries = minuteDisplayEntries,
+                entryValues = minuteEntryValues,
+                modifier = Modifier.padding(bottom = 4.dp),
+                color = LegadoTheme.colorScheme.surfaceContainerHigh,
+                onValueChange = { valueStr ->
+                    val minutes = valueStr.toIntOrNull() ?: 0
+                    minutesPreview = minutes.toFloat()
+                    onSetMinutes(minutes)
+                },
+            )
+        }
         TinySliderSettingItem(
             title = stringResource(R.string.set_timer),
             description = stringResource(R.string.timer_m, minuteSliderMax),
@@ -206,13 +212,15 @@ fun ReadAloudTimerForm(
             onValueChangeFinished = { onSetMinutes(minutesPreview.roundToInt()) },
         )
         // 「读完本章再停」是分钟模式的修饰项：章节模式本身就是停在章末，这里不显示
-        TinySwitchSettingItem(
-            title = stringResource(R.string.finish_current_chapter_after_timer),
-            description = stringResource(R.string.finish_current_chapter_after_timer_summary),
-            checked = config.finishCurrentChapterAfterTimer,
-            modifier = Modifier.padding(vertical = 4.dp),
-            color = LegadoTheme.colorScheme.surfaceContainerHigh,
-            onCheckedChange = onSetFinishCurrentChapterAfterTimer,
-        )
+        if (showFinishCurrentChapterSwitch) {
+            TinySwitchSettingItem(
+                title = stringResource(R.string.finish_current_chapter_after_timer),
+                description = stringResource(R.string.finish_current_chapter_after_timer_summary),
+                checked = config.finishCurrentChapterAfterTimer,
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = LegadoTheme.colorScheme.surfaceContainerHigh,
+                onCheckedChange = onSetFinishCurrentChapterAfterTimer,
+            )
+        }
     }
 }

@@ -129,6 +129,9 @@ internal fun ReadAloudPlayerViewModel.applyReadBookConfigIntent(
         is ReadBookIntent.SetReadAloudTtsFollowSys ->
             onConfigIntent(ReadAloudConfigOption.TtsFollowSys, selected = intent.value)
 
+        is ReadBookIntent.SetFinishCurrentChapterAfterTimer ->
+            onConfigIntent(ReadAloudConfigOption.FinishCurrentChapterAfterTimer, selected = intent.value)
+
         is ReadBookIntent.SetReadChapterTitle ->
             onConfigIntent(ReadAloudConfigOption.ReadChapterTitle, selected = intent.value)
 

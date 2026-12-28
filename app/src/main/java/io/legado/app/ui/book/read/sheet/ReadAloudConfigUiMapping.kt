@@ -30,6 +30,7 @@ fun ReadAloudSettingsUiState.asReadBookUiState(): ReadBookUiState = ReadBookUiSt
     bgmAssign = bgmAssign,
     bgmVolume = bgmVolume,
     readAloudTtsFollowSys = ttsFollowSys,
+    readAloudFinishCurrentChapterAfterTimer = readAloudFinishCurrentChapterAfterTimer,
     readChapterTitle = readChapterTitle,
     readAloudContentSplitMode = readAloudContentSplitMode,
     readAloudContentSplitSymbols = readAloudContentSplitSymbols.toImmutableSet(),

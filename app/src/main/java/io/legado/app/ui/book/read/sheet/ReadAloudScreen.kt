@@ -121,9 +121,10 @@ fun ReadAloudContent(
             onSetMode = { onIntent(ReadBookIntent.SetReadAloudTimerMode(it.storageValue)) },
             onSetMinutes = { onIntent(ReadBookIntent.SetReadAloudTtsTimer(it)) },
             onSetChapters = { onIntent(ReadBookIntent.SetReadAloudTimerChapters(it)) },
-            onSetFinishCurrentChapterAfterTimer = {
-                onIntent(ReadBookIntent.SetFinishCurrentChapterAfterTimer(it))
-            },
+            onSetFinishCurrentChapterAfterTimer = {},
+            // 快捷预设与「定时到点后读完本章」已移到「朗读设置」设置面板
+            showQuickPresets = false,
+            showFinishCurrentChapterSwitch = false,
         )
 
         Spacer(Modifier.height(12.dp))

@@ -187,6 +187,9 @@ class ReadAloudPlayerViewModel(
                 ReadAloudConfigOption.TtsFollowSys ->
                     coordinator.setFollowSys(selected)
 
+                ReadAloudConfigOption.FinishCurrentChapterAfterTimer ->
+                    coordinator.setFinishCurrentChapterAfterTimer(selected)
+
                 ReadAloudConfigOption.ReadChapterTitle ->
                     readAloudSettingsGateway.update { it.copy(readChapterTitle = selected) }
 
@@ -344,6 +347,7 @@ private fun toReadAloudSettingsUiState(
     bgmAssign = aloud.bgmAssign,
     bgmVolume = BgmPoolStore.volume(),
     ttsFollowSys = aloud.ttsFollowSys,
+    readAloudFinishCurrentChapterAfterTimer = aloud.finishCurrentChapterAfterTimer,
     readChapterTitle = aloud.readChapterTitle,
     readAloudContentSplitMode = aloud.contentSplitMode,
     readAloudContentSplitSymbols = aloud.contentSplitSymbols,

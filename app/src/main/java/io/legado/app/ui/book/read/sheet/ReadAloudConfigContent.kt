@@ -158,6 +158,15 @@ fun ReadAloudConfigContent(
                             onIntent(ReadBookIntent.SetReadAloudTtsFollowSys(it))
                         },
                     )
+                    // 从经典朗读控制面板移入：分钟定时到点后是否读完本章再停
+                    TinySwitchSettingItem(
+                        title = stringResource(R.string.finish_current_chapter_after_timer),
+                        description = stringResource(R.string.finish_current_chapter_after_timer_summary),
+                        checked = state.readAloudFinishCurrentChapterAfterTimer,
+                        onCheckedChange = {
+                            onIntent(ReadBookIntent.SetFinishCurrentChapterAfterTimer(it))
+                        },
+                    )
                     // 与阅读器的「标题位置=隐藏」互不影响：那边管正文渲染，这边管朗读队列
                     TinySwitchSettingItem(
                         title = stringResource(R.string.read_aloud_chapter_title),
