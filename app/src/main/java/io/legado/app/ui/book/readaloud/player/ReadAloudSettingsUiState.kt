@@ -26,6 +26,8 @@ enum class ReadAloudConfigOption {
     UseMultiSpeaker,
     MultiRoleCast,
     BgmAssign,
+    BgmVolume,
+    TtsFollowSys,
     ReadChapterTitle,
     ContentSplit,
     PreDownloadNum,
@@ -53,6 +55,10 @@ data class ReadAloudSettingsUiState(
     val useMultiSpeaker: Boolean = true,
     val multiRoleCast: Boolean = false,
     val bgmAssign: Boolean = false,
+    /** 背景音乐总音量（0f–1f），与阅读器朗读设置面板共用同一份存储。 */
+    val bgmVolume: Float = 1f,
+    /** 朗读语速是否跟随系统，与阅读器朗读设置面板共用同一份存储。 */
+    val ttsFollowSys: Boolean = true,
     /** 每章开头是否朗读章节标题；与正文标题是否显示无关。 */
     val readChapterTitle: Boolean = true,
     val readAloudContentSplitMode: String = "default",

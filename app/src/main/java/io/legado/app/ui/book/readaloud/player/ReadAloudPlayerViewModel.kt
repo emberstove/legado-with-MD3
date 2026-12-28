@@ -13,6 +13,7 @@ import io.legado.app.domain.model.settings.ReadAloudTimerMode
 import io.legado.app.domain.model.settings.ReadSettings
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.compatDsInt
+import io.legado.app.help.readaloud.cast.BgmPoolStore
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.widget.components.player.PlayerChapterUi
 import kotlinx.collections.immutable.ImmutableList
@@ -123,6 +124,7 @@ class ReadAloudPlayerViewModel(
         value: String = "",
         selected: Boolean = false,
         intValue: Int = 0,
+        floatValue: Float = 0f,
     ) {
         viewModelScope.launch {
             when (option) {
@@ -178,6 +180,12 @@ class ReadAloudPlayerViewModel(
 
                 ReadAloudConfigOption.BgmAssign ->
                     readAloudSettingsGateway.update { it.copy(bgmAssign = selected) }
+
+                ReadAloudConfigOption.BgmVolume ->
+                    BgmPoolStore.setVolume(floatValue)
+
+                ReadAloudConfigOption.TtsFollowSys ->
+                    coordinator.setFollowSys(selected)
 
                 ReadAloudConfigOption.ReadChapterTitle ->
                     readAloudSettingsGateway.update { it.copy(readChapterTitle = selected) }
@@ -334,6 +342,8 @@ private fun toReadAloudSettingsUiState(
     useMultiSpeaker = aloud.useMultiSpeaker,
     multiRoleCast = aloud.multiRoleCast,
     bgmAssign = aloud.bgmAssign,
+    bgmVolume = BgmPoolStore.volume(),
+    ttsFollowSys = aloud.ttsFollowSys,
     readChapterTitle = aloud.readChapterTitle,
     readAloudContentSplitMode = aloud.contentSplitMode,
     readAloudContentSplitSymbols = aloud.contentSplitSymbols,

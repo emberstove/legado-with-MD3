@@ -123,6 +123,12 @@ internal fun ReadAloudPlayerViewModel.applyReadBookConfigIntent(
         is ReadBookIntent.SetBgmAssign ->
             onConfigIntent(ReadAloudConfigOption.BgmAssign, selected = intent.value)
 
+        is ReadBookIntent.SetBgmVolume ->
+            onConfigIntent(ReadAloudConfigOption.BgmVolume, floatValue = intent.value)
+
+        is ReadBookIntent.SetReadAloudTtsFollowSys ->
+            onConfigIntent(ReadAloudConfigOption.TtsFollowSys, selected = intent.value)
+
         is ReadBookIntent.SetReadChapterTitle ->
             onConfigIntent(ReadAloudConfigOption.ReadChapterTitle, selected = intent.value)
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,7 @@ import io.legado.app.ui.widget.components.settingItem.SliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
+import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import kotlinx.collections.immutable.ImmutableSet
@@ -76,6 +78,10 @@ fun ReadAloudConfigContent(
 ) {
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    // 背景音乐总音量只在松手时提交：拖动中每像素写 prefs 并回灌会让滑块来回跳
+    var bgmVolumePreview by remember(state.bgmVolume) {
+        mutableFloatStateOf(state.bgmVolume * 100f)
+    }
     // 双向：宿主给的 tab 推着 pager 走（弹层重建后停在原页），滑页/点 tab 再写回宿主
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab) pagerState.scrollToPage(selectedTab)
@@ -143,6 +149,14 @@ fun ReadAloudConfigContent(
                             ReadAloudBgMode.Transparent.toString(),
                         ),
                         onValueChange = { onPlayerIntent(ReadAloudPlayerIntent.SetBgMode(it.toInt())) },
+                    )
+                    // 从经典朗读控制面板移入：语速跟随系统开关，与语速设置共用同一份状态
+                    TinySwitchSettingItem(
+                        title = stringResource(R.string.flow_sys),
+                        checked = state.readAloudTtsFollowSys,
+                        onCheckedChange = {
+                            onIntent(ReadBookIntent.SetReadAloudTtsFollowSys(it))
+                        },
                     )
                     // 与阅读器的「标题位置=隐藏」互不影响：那边管正文渲染，这边管朗读队列
                     TinySwitchSettingItem(
@@ -492,6 +506,20 @@ fun ReadAloudConfigContent(
                         checked = state.bgmAssign,
                         onCheckedChange = {
                             onIntent(ReadBookIntent.SetBgmAssign(it))
+                        },
+                    )
+                    // 从经典朗读控制面板移入：总音量是「背景音乐相对人声整体多响」，
+                    // 与配乐库每条曲子的音量、段内音量相乘
+                    TinySliderSettingItem(
+                        title = stringResource(R.string.cast_bgm_master_volume),
+                        value = state.bgmVolume * 100f,
+                        valueRange = 0f..100f,
+                        steps = 19,
+                        initiallyExpanded = true,
+                        valueFormat = { "${it.toInt()}%" },
+                        onValueChange = { bgmVolumePreview = it },
+                        onValueChangeFinished = {
+                            onIntent(ReadBookIntent.SetBgmVolume(bgmVolumePreview / 100f))
                         },
                     )
                     TinyClickableSettingItem(
