@@ -2688,13 +2688,15 @@ class ReadBookController(
             // ── Phase 4: Activity-dependent effects ──
             is ReadBookEffect.ToggleReadAloud -> onToggleReadAloud?.invoke() ?: toggleReadAloud()
             is ReadBookEffect.ReadAloudFromVisibleStart -> {
-                if (!readAloudFromComposeVisibleStart()) ReadBook.readAloud()
+                if (!readAloudFromComposeVisibleStart(restoreFollow = true)) {
+                    ReadBook.readAloud(restoreFollow = true)
+                }
             }
             is ReadBookEffect.ToggleAutoPage -> onToggleAutoPage?.invoke() ?: toggleAutoPage()
             is ReadBookEffect.StopAutoPage -> onStopAutoPage?.invoke() ?: stopAutoPage()
             is ReadBookEffect.TextActionAloudPosition -> {
                 ReadBook.updateReadingPosition(effect.chapterPosition)
-                ReadBook.readAloud(chapterPosition = effect.chapterPosition)
+                ReadBook.readAloud(chapterPosition = effect.chapterPosition, restoreFollow = true)
             }
 
             is ReadBookEffect.TextActionSpeak -> speak(effect.text)
@@ -2828,7 +2830,7 @@ class ReadBookController(
         composeVisibleBodyTextPositionProvider = provider
     }
 
-    private fun readAloudFromComposeVisibleStart(): Boolean {
+    private fun readAloudFromComposeVisibleStart(restoreFollow: Boolean = false): Boolean {
         val position = composeVisibleBodyTextPositionProvider?.invoke() ?: return false
         // The Canvas window is normally kept on the logical current page. A crossing may
         // briefly expose a neighbor before its chapter becomes the active ReadBook chapter;
@@ -2836,7 +2838,7 @@ class ReadBookController(
         // with mismatched chapter coordinates.
         if (position.chapterIndex != ReadBook.durChapterIndex) return false
         ReadBook.updateReadingPosition(position.chapterPosition)
-        ReadBook.readAloud(chapterPosition = position.chapterPosition)
+        ReadBook.readAloud(chapterPosition = position.chapterPosition, restoreFollow = restoreFollow)
         return true
     }
 
@@ -2846,7 +2848,9 @@ class ReadBookController(
         viewModel.onIntent(ReadBookIntent.StopAutoPage)
         when {
             !ReadBook.isCurrentBookReadAloud -> {
-                if (!readAloudFromComposeVisibleStart()) ReadBook.readAloud()
+                if (!readAloudFromComposeVisibleStart(restoreFollow = true)) {
+                    ReadBook.readAloud(restoreFollow = true)
+                }
             }
 
             BaseReadAloudService.pause -> {

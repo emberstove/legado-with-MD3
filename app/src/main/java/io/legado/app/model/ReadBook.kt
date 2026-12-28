@@ -1145,8 +1145,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
      * - 脱离提示关闭：朗读跟随页面，保持跟随状态（翻页后从新页面重新朗读）。
      * 朗读服务自身驱动的页面移动（[BaseReadAloudService.speechDrivingNavigation]）不参与。
      */
-    private fun prepareManualNavigation() {
-        if (!isCurrentBookReadAloud || BaseReadAloudService.speechDrivingNavigation) return
+    private fun prepareManualNavigation(ignoreSpeechNavigation: Boolean = false) {
+        if (!isCurrentBookReadAloud ||
+            (!ignoreSpeechNavigation && BaseReadAloudService.speechDrivingNavigation)
+        ) return
         if (ReadBookConfig.readAloudDetachReminderEnabled) {
             readAloudSessionStore.detachReadAloudFollow()
         } else {
@@ -1172,7 +1174,10 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
      * 返回是否跟随页面重启了朗读，调用方据此锚定朗读高亮。
      */
     fun onComposeManualPageTurn(): Boolean {
-        prepareManualNavigation()
+        // 这个入口只由 Compose 画布的用户翻页触发；即便此刻服务正做一次
+        // withSpeechNavigation 同步（如「回到朗读位置」的跨章加载），也不能
+        // 把用户手动滑动误判成语音驱动，否则脱离胶囊不会出现。
+        prepareManualNavigation(ignoreSpeechNavigation = true)
         restoreReadAloudFollowIfBackOnPosition()
         return followReadAloudAfterManualNavigation()
     }
@@ -1401,10 +1406,14 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     /**
      * 朗读
      */
-    fun readAloud(play: Boolean = true, chapterPosition: Int? = null) {
+    fun readAloud(
+        play: Boolean = true,
+        chapterPosition: Int? = null,
+        restoreFollow: Boolean = false,
+    ) {
         book ?: return
         readerChapterInputWindow.current ?: return
-        ReadAloud.play(appCtx, play, chapterPosition = chapterPosition)
+        ReadAloud.play(appCtx, play, chapterPosition = chapterPosition, restoreFollow = restoreFollow)
     }
 
     fun syncReadAloudPage(chapterIndex: Int, chapterPos: Int) {

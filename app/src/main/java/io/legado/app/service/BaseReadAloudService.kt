@@ -347,7 +347,8 @@ abstract class BaseReadAloudService : BaseService(),
             val pageIndex = it.getInt("pageIndex")
             val startPos = it.getInt("startPos")
             val chapterPosition = it.getInt("chapterPosition", -1).takeIf { position -> position >= 0 }
-            newReadAloud(play, pageIndex, startPos, chapterPosition)
+            newReadAloud(play, pageIndex, startPos, chapterPosition,
+                restoreFollow = it.getBoolean("restoreFollow", false))
         }
         lifecycleScope.launch {
             merge(
@@ -422,6 +423,7 @@ abstract class BaseReadAloudService : BaseService(),
                     intent.getIntExtra("pageIndex", pageIndex),
                     intent.getIntExtra("startPos", 0),
                     intent.getIntExtra("chapterPosition", -1).takeIf { it >= 0 },
+                    restoreFollow = intent.getBooleanExtra("restoreFollow", false),
                 )
             }
 
@@ -456,10 +458,12 @@ abstract class BaseReadAloudService : BaseService(),
         requestedPageIndex: Int,
         requestedStartPos: Int,
         requestedChapterPosition: Int?,
+        restoreFollow: Boolean = false,
     ) {
         if (stopRequested) return
-        // 每次"从指定位置开始朗读"都是新会话：恢复页面跟随朗读（手动脱离后点"从此处朗读"等）
-        sessionStore.restoreReadAloudFollow()
+        // 只有用户显式起播/换位置才恢复跟随；curPageChanged/补播/换角色等被动重启
+        // 若在用户手动脱离之后才异步到达，不能把 follow 覆盖回 true（否则脱离胶囊消失）。
+        if (restoreFollow) sessionStore.restoreReadAloudFollow()
         clearFinishChapterTimerIfChapterChanged(bookSession.chapterIndex)
         val generation = ++prepareReadAloudGeneration
         prepareReadAloudJob?.cancel()

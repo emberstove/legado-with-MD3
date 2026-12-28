@@ -305,8 +305,8 @@ class ReadAloudPlayerCoordinator(
         when {
             !BaseReadAloudService.isRun -> if (ReadAloud.bookSession.book != null) {
                 ReadAloud.play(application, chapterPosition = ReadAloud.bookSession.state.value.chapterPosition,
-                    fromReader = false)
-            } else ReadBook.readAloud()
+                    fromReader = false, restoreFollow = true)
+            } else ReadBook.readAloud(restoreFollow = true)
             BaseReadAloudService.pause -> ReadAloud.resume(application)
             else -> ReadAloud.pause(application)
         }
@@ -384,7 +384,13 @@ class ReadAloudPlayerCoordinator(
 
     fun seekTo(chapterPosition: Int, chapterLength: Int) {
         val position = chapterPosition.coerceIn(0, chapterLength)
-        ReadAloud.play(application, play = true, chapterPosition = position, fromReader = false)
+        ReadAloud.play(
+            application,
+            play = true,
+            chapterPosition = position,
+            fromReader = false,
+            restoreFollow = true,
+        )
     }
 
     suspend fun selectVoice(voiceId: String) {

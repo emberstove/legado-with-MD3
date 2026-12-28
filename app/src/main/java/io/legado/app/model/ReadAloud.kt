@@ -270,14 +270,17 @@ object ReadAloud {
         /** Absolute position in the processed chapter; preferred by the Canvas reader. */
         chapterPosition: Int? = null,
         fromReader: Boolean = true,
+        /** 仅用户显式起播/换位置时为 true：被动补播不得覆盖用户已手动脱离的跟随状态。 */
+        restoreFollow: Boolean = false,
     ) {
         val request = if (fromReader) ReadAloudBookSession.captureReader() else bookSession.state.value
         if (request?.book == null) return
-        playRequest(context, request, play, pageIndex, startPos, chapterPosition)
+        playRequest(context, request, play, pageIndex, startPos, chapterPosition, restoreFollow)
     }
 
     internal fun playRequest(context: Context, request: ReadAloudBookSession.Snapshot,
-        play: Boolean = true, pageIndex: Int = 0, startPos: Int = 0, chapterPosition: Int? = null) {
+        play: Boolean = true, pageIndex: Int = 0, startPos: Int = 0, chapterPosition: Int? = null,
+        restoreFollow: Boolean = false) {
         val requestedBook = request.book ?: return
         val id = ++requestId
         val application = context.applicationContext
@@ -294,12 +297,12 @@ object ReadAloud {
             }
             if (id != requestId) return@launch
             bookSession.adopt(request)
-            startPlayback(application, play, pageIndex, startPos, chapterPosition)
+            startPlayback(application, play, pageIndex, startPos, chapterPosition, restoreFollow)
         }
     }
 
     private fun startPlayback(context: Context, play: Boolean, pageIndex: Int, startPos: Int,
-        chapterPosition: Int?) {
+        chapterPosition: Int?, restoreFollow: Boolean) {
         if (!BaseReadAloudService.isRun) {
             aloudClass = getReadAloudClass()
         }
@@ -317,6 +320,7 @@ object ReadAloud {
         intent.putExtra("pageIndex", pageIndex)
         intent.putExtra("startPos", startPos)
         intent.putExtra("sessionGeneration", bookSession.state.value.generation)
+        intent.putExtra("restoreFollow", restoreFollow)
         chapterPosition?.let { intent.putExtra("chapterPosition", it) }
         LogUtils.d("ReadAloud", intent.toString())
         try {
@@ -337,11 +341,13 @@ object ReadAloud {
         pageIndex: Int = ReadBook.durPageIndex,
         startPos: Int = 0,
         chapterPosition: Int? = null,
+        restoreFollow: Boolean = false,
     ) {
         val bundle = Bundle().apply {
             putBoolean("play", play)
             putInt("pageIndex", pageIndex)
             putInt("startPos", startPos)
+            putBoolean("restoreFollow", restoreFollow)
             chapterPosition?.let { putInt("chapterPosition", it) }
         }
         postEvent(EventBus.READ_ALOUD_PLAY, bundle)
