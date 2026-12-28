@@ -78,7 +78,6 @@ import io.legado.app.feature.reader.ReaderBackgroundSurface
 import io.legado.app.feature.reader.ReaderCanvasSurface
 import io.legado.app.feature.reader.core.gesture.ReaderTapActionGrid
 import io.legado.app.feature.reader.core.model.readerBackgroundAlpha
-import io.legado.app.feature.reader.core.transition.ReaderAutoPagePolicy
 import io.legado.app.feature.reader.core.transition.ReaderPageTurnSpeed
 import io.legado.app.feature.reader.core.transition.ReaderTransitionMode
 import io.legado.app.feature.reader.platform.ReaderPerfTrace
@@ -772,11 +771,8 @@ fun ReadBookRouteScreen(
                 loadImage = controller::loadReaderImage,
                 autoPageActive = state.isAutoPage,
                 autoPagePaused = state.menuVisible,
-                // 旧版本允许到 120s，未打开设置页直接开启自动翻页时也统一压回 90s 上限
-                autoReadSpeedSeconds = readPreferences.autoReadSpeed.coerceIn(
-                    ReaderAutoPagePolicy.MIN_SPEED_SECONDS,
-                    ReaderAutoPagePolicy.MAX_SPEED_SECONDS,
-                ),
+                // 尊重用户已保存速度；90s 仅是设置页拉条上限，不改写历史值
+                autoReadSpeedSeconds = readPreferences.autoReadSpeed,
                 isEInkMode = isEInkMode,
                 onAutoPageStop = controller::stopAutoPage,
                 onShowSelectionMenu = controller::showComposeTextActionMenu,

@@ -81,12 +81,8 @@ fun AutoReadContent(
     var speed by remember { mutableFloatStateOf(initialSpeed) }
 
     LaunchedEffect(preferences.autoReadSpeed) {
-        val clamped = preferences.autoReadSpeed.coerceIn(AutoReadSpeedMin, AutoReadSpeedMax)
-        speed = clamped.toFloat()
-        // 旧版本允许到 120s，进入本页时把超上限的历史值压回 90，避免显示与实际翻页间隔不一致
-        if (preferences.autoReadSpeed != clamped) {
-            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoReadSpeed(clamped)))
-        }
+        // 拉条最高 90s；高于 90s 的历史设置只在显示上停在右端，不改写用户已保存的值。
+        speed = preferences.autoReadSpeed.coerceIn(AutoReadSpeedMin, AutoReadSpeedMax).toFloat()
     }
 
     Column(

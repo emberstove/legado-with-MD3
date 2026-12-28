@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.data.entities.isCheckGeneratedGroup
 import io.legado.app.service.BookSourceCheckService
 import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.theme.LegadoTheme
@@ -941,11 +942,10 @@ private fun BookSourceItemMenu(
 }
 
 /**
- * 识别校验书源自动写入的分组：与 BookSource.getInvalidGroupNames() 的
- * 「失效 / 超时 / 规则为空」口径一致。
+ * 识别校验书源自动写入的分组：与 BookSource.getInvalidGroupNames() 共用精确名单，
+ * 不把用户自建的含「失效 / 超时 / 规则为空」字样的分组误归到默认分组区。
  */
-private fun isCheckRelatedGroup(group: String): Boolean =
-    group.contains("失效") || group.contains("超时") || group.contains("规则为空")
+private fun isCheckRelatedGroup(group: String): Boolean = isCheckGeneratedGroup(group)
 
 @Composable
 private fun BookSourceGroupFilterSheet(

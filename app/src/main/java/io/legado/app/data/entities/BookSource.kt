@@ -237,11 +237,14 @@ data class BookSource(
         return default
     }
 
-    /** 校验产生的分组名；与书源管理页 isCheckRelatedGroup 的口径保持一致。 */
+    /**
+     * 校验程序自己写入的分组标记（完整封闭名单，见 BookSourceCheckRepository 的 GROUP_* 与
+     * bookFailureGroup）。精确匹配，避免把用户自建的「超时待排查」之类分组误当成校验标记清掉。
+     * 书源管理页的「默认分组」归类也复用这个口径。
+     */
     fun getInvalidGroupNames(): String {
-        return bookSourceGroup?.splitNotBlank(AppPattern.splitGroupRegex)?.toHashSet()?.filter {
-            "失效" in it || "超时" in it || "规则为空" in it
-        }?.joinToString() ?: ""
+        return bookSourceGroup?.splitNotBlank(AppPattern.splitGroupRegex)?.toHashSet()
+            ?.filter(::isCheckGeneratedGroup)?.joinToString() ?: ""
     }
 
     fun getDisplayVariableComment(otherComment: String): String {
@@ -333,3 +336,24 @@ data class BookSource(
 
     }
 }
+
+/**
+ * 校验程序自己写入的分组标记封闭名单；与 BookSourceCheckRepository 的 GROUP_* / bookFailureGroup
+ * 一一对应。精确匹配，避免把用户自建的「超时待排查」之类分组误当成校验标记清掉。
+ */
+internal fun isCheckGeneratedGroup(group: String): Boolean = group in CHECK_GENERATED_GROUPS
+
+private val CHECK_GENERATED_GROUPS = setOf(
+    "校验超时",
+    "js失效",
+    "网站失效",
+    "域名失效",
+    "搜索失效",
+    "发现失效",
+    "搜索链接规则为空",
+    "发现规则为空",
+    "搜索正文失效",
+    "发现正文失效",
+    "搜索目录失效",
+    "发现目录失效",
+)
