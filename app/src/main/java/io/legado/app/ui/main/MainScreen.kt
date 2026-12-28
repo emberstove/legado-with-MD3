@@ -929,7 +929,7 @@ fun MainScreen(
                         targetValue = if (playbackControlsExpanded && readAloudCapsuleShown) 1f else 0f,
                         animationSpec = spring(
                             dampingRatio = 1f,
-                            stiffness = 260f,
+                            stiffness = 380f,
                             visibilityThreshold = 0.0001f
                         ),
                         label = "homePlaybackControls",

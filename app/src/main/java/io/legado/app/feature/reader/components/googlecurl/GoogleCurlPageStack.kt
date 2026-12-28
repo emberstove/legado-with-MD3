@@ -92,9 +92,11 @@ internal fun GoogleCurlPageStack(
                 throw e
             } catch (e: RuntimeException) {
                 renderer.close()
+                prepared = false
                 Timber.tag("GoogleCurl").w(e, "Page capture unavailable; using recorded page layers")
             } catch (e: OutOfMemoryError) {
                 renderer.close()
+                prepared = false
                 Timber.tag("GoogleCurl").w(e, "Page capture exceeded available memory; using recorded page layers")
             }
             latestOnReady()
@@ -109,10 +111,12 @@ internal fun GoogleCurlPageStack(
             } catch (e: RuntimeException) {
                 Timber.tag("GoogleCurl").w(e, "Wave drawing unavailable; using recorded page layers")
                 renderer.close()
+                prepared = false
                 false
             } catch (e: OutOfMemoryError) {
                 Timber.tag("GoogleCurl").w(e, "Wave drawing exceeded available memory; using recorded page layers")
                 renderer.close()
+                prepared = false
                 false
             } else false
             if (!drawn) {

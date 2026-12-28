@@ -133,6 +133,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlin.coroutines.resume
@@ -702,7 +703,10 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                 readAloudPlayerVisible = false
                 audioPlayerVisible = false
                 // 当前宿主响应 visible=false 完成收起，避免两个协程争用 Animatable。
-                snapshotFlow { readAloudMorph.progress.value }.first { it <= 0f }
+                // 形变宿主语料未回落时不能一直握着互斥锁，否则后续所有播放页入口都会卡死。
+                withTimeoutOrNull(1000L) {
+                    snapshotFlow { readAloudMorph.progress.value }.first { it <= 0f }
+                }
             }
             playerSource = source
             if (source == PlaybackCapsuleSource.AudioBook) {

@@ -37,6 +37,7 @@ abstract class RecyclerAdapter<ITEM, VB : ViewBinding>(protected val context: Co
     private var itemLongClickListener: ((holder: ItemViewHolder, item: ITEM) -> Boolean)? = null
 
     private var diffJob: Coroutine<*>? = null
+    private var diffGeneration = 0L
 
     private var isResumed = false
 
@@ -165,6 +166,7 @@ abstract class RecyclerAdapter<ITEM, VB : ViewBinding>(protected val context: Co
                 return@runCatching
             }
             diffJob?.cancel()
+            val generation = ++diffGeneration
             diffJob = Coroutine.async {
                 val diffResult = if (skipDiff) withTimeoutOrNullAsync(500L) {
                     DiffUtil.calculateDiff(callback, itemsSize < 2000)
@@ -173,6 +175,8 @@ abstract class RecyclerAdapter<ITEM, VB : ViewBinding>(protected val context: Co
                 }
                 ensureActive()
                 handler.post {
+                    // 旧 diff 即使已经 post 到主线程，也不能覆盖更晚一次提交的新列表。
+                    if (generation != diffGeneration) return@post
                     if (isResumed || diffResult == null) {
                         setItems(items)
                         return@post

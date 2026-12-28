@@ -195,7 +195,12 @@ fun ReadAloudPlayerMorphHost(
     }
     LaunchedEffect(navBackStack, visible, pendingConfigReturn) {
         val pending = pendingConfigReturn ?: return@LaunchedEffect
-        if (navBackStack.isEmpty()) return@LaunchedEffect
+        if (navBackStack.isEmpty()) {
+            // 播放器已不可见且栈为空时不可能再恢复，清掉残留避免污染下一次设置流程；
+            // 栈仍为空但播放器可见时不清，留给进程恢复后的回灌。
+            if (!visible) pendingConfigReturn = null
+            return@LaunchedEffect
+        }
         when {
             navBackStack == pending.origin -> {
                 // 快速返回时收起动画可能还在运行，等播放器关闭后再展开。

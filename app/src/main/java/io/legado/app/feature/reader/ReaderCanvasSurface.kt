@@ -195,11 +195,11 @@ private const val SelectionHandleFadeOutMillis = 90
 private const val SelectionHandleFadeInMillis = 140
 
 /**
- * 等待 Google 仿真翻页栈"冷捕获完成"的帧数上限（约 0.5s @60Hz）。
+ * 等待 Google 仿真翻页栈"冷捕获完成"的帧数上限（约 0.2s @60Hz）。
  * 就绪信号由翻页栈的捕获协程发出，可能因组合层重启或翻页栈未进入组合而丢失；
  * 无上限等待会让本次翻页的偏移动画永远不开始。
  */
-private const val MAX_GOOGLE_CURL_READY_WAIT_FRAMES = 30
+private const val MAX_GOOGLE_CURL_READY_WAIT_FRAMES = 12
 
 @Composable
 fun ReaderCanvasSurface(

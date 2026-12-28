@@ -895,28 +895,29 @@ fun BookshelfScreen(
                 folderTransition.AnimatedContent(
                 transitionSpec = {
                     val easing = FastOutSlowInEasing
-                    val duration = 480
+                    // 与全局默认转场（280ms）保持同一节奏；缩小整页缩放幅度以降低合成重绘开销。
+                    val duration = 240
                     if (targetState) {
                         (fadeIn(animationSpec = tween(duration, easing = easing)) +
                                 scaleIn(
-                                    initialScale = 1.2f,
+                                    initialScale = 1.06f,
                                     animationSpec = tween(duration, easing = easing)
                                 ))
                             .togetherWith(fadeOut(animationSpec = tween(duration, easing = easing)) +
                                     scaleOut(
-                                        targetScale = 0.8f,
+                                        targetScale = 0.94f,
                                         animationSpec = tween(duration, easing = easing)
                                     )
                             )
                     } else {
                         (fadeIn(animationSpec = tween(duration, easing = easing)) +
                                 scaleIn(
-                                    initialScale = 0.8f,
+                                    initialScale = 0.94f,
                                     animationSpec = tween(duration, easing = easing)
                                 ))
                             .togetherWith(fadeOut(animationSpec = tween(duration, easing = easing)) +
                                     scaleOut(
-                                        targetScale = 1.2f,
+                                        targetScale = 1.06f,
                                         animationSpec = tween(duration, easing = easing)
                                     )
                             )

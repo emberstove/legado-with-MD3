@@ -33,6 +33,7 @@ import io.legado.app.utils.stackTraceStr
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,8 +48,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -112,6 +115,7 @@ class HomepageViewModel(
     )
 
     private val loadJobs = ConcurrentHashMap<String, Job>()
+    private var refreshJob: Job? = null
     private val exploreSourcePartsFlow = bookSourceRepository.flowExploreSourceParts()
 
     // 1. 基础原始状态
@@ -646,17 +650,25 @@ class HomepageViewModel(
         _effects.tryEmit(HomepageEffect.NavigateToExploreShow(title, sourceUrl, url))
 
     fun onRefresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _isRefreshing.value = true
-            loadJobs.values.forEach { it.cancel() }
-            loadJobs.clear()
-            uiState.value.modules.map { it.sourceUrl }.distinct().forEach { url ->
-                resolveBookSource(url)?.let { syncModulesFromSource(it) }
+            try {
+                loadJobs.values.forEach { it.cancel() }
+                loadJobs.clear()
+                uiState.value.modules.map { it.sourceUrl }.distinct().forEach { url ->
+                    resolveBookSource(url)?.let { syncModulesFromSource(it) }
+                }
+                _moduleContentStates.value = emptyMap()
+                // 任一模块停在 Loading（网络异常或回调丢失）都不能让下拉刷新永远转圈。
+                withTimeoutOrNull(10_000L) {
+                    uiState.map { it.modules }
+                        .first { modules -> modules.all { it.state !is ModuleLoadState.Loading } }
+                }
+            } finally {
+                // 被新刷新取消的旧任务不要复位新任务的刷新态。
+                if (currentCoroutineContext().isActive) _isRefreshing.value = false
             }
-            _moduleContentStates.value = emptyMap()
-            uiState.map { it.modules }
-                .first { modules -> modules.all { it.state !is ModuleLoadState.Loading } }
-            _isRefreshing.value = false
         }
     }
 
