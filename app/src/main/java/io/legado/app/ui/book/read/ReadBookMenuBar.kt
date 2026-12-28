@@ -894,7 +894,7 @@ private fun ReadBookMenuSurface(
 
                 ReadBookMenuRoute.AutoRead -> {
                     ReadBookMenuRoutePage(
-                        title = stringResource(R.string.auto_page_speed),
+                        title = "",
                         maxHeight = maxHeight,
                         scrollContent = true,
                         bottomPadding = if (extendSurfaceToNavigationBar) navBarHeight else 0.dp,

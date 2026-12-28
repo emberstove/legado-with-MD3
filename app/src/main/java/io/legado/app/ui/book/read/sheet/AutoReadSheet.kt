@@ -25,14 +25,16 @@ import io.legado.app.data.repository.ReadPreferences
 import io.legado.app.data.repository.ReadSettingsRepository
 import io.legado.app.ui.book.read.ConfigUpdate
 import io.legado.app.ui.book.read.ReadBookIntent
+import io.legado.app.ui.book.readaloud.ReadAloudCompactSliderRow
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
-import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.text.AppText
 import org.koin.compose.koinInject
-import java.util.Locale
 import kotlin.math.roundToInt
+
+private const val AutoReadSpeedMin = 1
+private const val AutoReadSpeedMax = 90
 
 @Composable
 fun AutoReadSheet(
@@ -46,7 +48,6 @@ fun AutoReadSheet(
     AppModalBottomSheet(
         show = show,
         onDismissRequest = onDismissRequest,
-        title = stringResource(R.string.auto_page_speed),
     ) {
         AutoReadContent(
             onDismissRequest = onDismissRequest,
@@ -73,46 +74,36 @@ fun AutoReadContent(
     val preferences by readSettingsRepository.preferences.collectAsStateWithLifecycle(
         initialValue = ReadPreferences()
     )
-    val initialSpeed = remember { preferences.autoReadSpeed.coerceIn(1, 120).toFloat() }
+    val initialSpeed = remember {
+        preferences.autoReadSpeed.coerceIn(AutoReadSpeedMin, AutoReadSpeedMax).toFloat()
+    }
     var speed by remember { mutableFloatStateOf(initialSpeed) }
 
     LaunchedEffect(preferences.autoReadSpeed) {
-        speed = preferences.autoReadSpeed.coerceIn(1, 120).toFloat()
+        val clamped = preferences.autoReadSpeed.coerceIn(AutoReadSpeedMin, AutoReadSpeedMax)
+        speed = clamped.toFloat()
+        // 旧版本允许到 120s，进入本页时把超上限的历史值压回 90，避免显示与实际翻页间隔不一致
+        if (preferences.autoReadSpeed != clamped) {
+            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoReadSpeed(clamped)))
+        }
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
-        // Speed display
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppText(
-                text = stringResource(R.string.auto_page_speed),
-                style = LegadoTheme.typography.titleSmall,
-            )
-            AppText(
-                text = String.format(Locale.ROOT, "%ds", speed.roundToInt()),
-                style = LegadoTheme.typography.bodyLarge,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        TinySliderSettingItem(
+        // 单行「图标 + 拉条 + 数值」，与朗读设置保持同一套紧凑滑杆观感
+        ReadAloudCompactSliderRow(
             title = stringResource(R.string.auto_page_speed),
-            description = String.format(Locale.ROOT, "%ds", speed.roundToInt()),
+            icon = ImageVector.vectorResource(R.drawable.ic_auto_page),
             value = speed,
-            valueRange = 1f..120f,
-            steps = 118,
+            valueRange = AutoReadSpeedMin.toFloat()..AutoReadSpeedMax.toFloat(),
+            steps = AutoReadSpeedMax - AutoReadSpeedMin - 1,
+            valueLabel = { "${it.roundToInt()}s" },
             onValueChange = {
                 speed = it
-                val intSpeed = it.roundToInt().coerceIn(1, 120)
-                onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoReadSpeed(intSpeed)))
+                commitAutoReadSpeed(onIntent, it)
             },
+            onValueChangeFinished = { commitAutoReadSpeed(onIntent, it) },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -148,6 +139,11 @@ fun AutoReadContent(
             )
         }
     }
+}
+
+private fun commitAutoReadSpeed(onIntent: (ReadBookIntent) -> Unit, value: Float) {
+    val intSpeed = value.roundToInt().coerceIn(AutoReadSpeedMin, AutoReadSpeedMax)
+    onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.AutoReadSpeed(intSpeed)))
 }
 
 @Composable
