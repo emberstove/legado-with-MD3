@@ -82,18 +82,29 @@ object LocalBookArchiveManager {
     fun archiveImportedTxt(source: Uri, fileName: String, expectedSize: Long? = null): Uri? {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
         val dir = rootDocument() ?: return null
+        // 归档目录里已有同名文件且内容一致：直接复用它，不生成 "(1)" 副本——
+        // 书架那条同名书本来就指向这份文件，重新导入应当走「同 bookUrl 更新」路径。
+        dir.findFile(fileName)?.let { existing ->
+            val sameContent = expectedSize == null || expectedSize <= 0L || existing.length() == expectedSize
+            if (sameContent) return existing.uri
+        }
         return copyToDirectory(source, dir, fileName, expectedSize)?.uri
     }
 
     /**
      * 外部打开/分享的 TXT：直接复制到归档根目录并返回新 URI，由调用方在入库成功后删除最原始来源。
-     * 已在归档目录内的文件不重复搬运；未启用、非 TXT 或失败时返回 null 让调用方回落原流程。
+     * 已在归档目录内的文件不重复搬运；归档目录已有同名文件且字节数一致时直接复用该文件
+     * （书架同名书走「同 bookUrl 更新」路径，不生成 "(1)" 副本）；
+     * 未启用、非 TXT 或失败时返回 null 让调用方回落原流程。
      */
     fun archiveExternalTxt(source: Uri): Uri? {
         if (!isEnabled() || isUnderArchive(source)) return null
         val doc = runCatching { FileDoc.fromUri(source, false) }.getOrNull() ?: return null
         if (!isTxt(doc.name) || doc.size <= 0L) return null
         val dir = rootDocument() ?: return null
+        dir.findFile(doc.name)?.let { existing ->
+            if (existing.length() == doc.size) return existing.uri
+        }
         return copyToDirectory(source, dir, doc.name, doc.size)?.uri
     }
 
@@ -167,8 +178,8 @@ object LocalBookArchiveManager {
     }
 
     /**
-     * 归档重名导入：若归档目录已存在同名文件，且书架里那条记录已读不到原文件（失效），
-     * 就把旧文件删掉腾出原名，让这次导入按原名落位。
+     * 归档重名导入（内容不同/记录失效）：若归档目录已存在同名文件，且书架里那条记录已
+     * 读不到原文件（失效），就把旧文件删掉腾出原名，让这次导入按原名落位。
      * LocalBook 的查重按 bookUrl（含文件名）与 originName 匹配；一旦 uniqueFileName 改名成
      * "xxx (1).txt"，两条查重路径都会落空，直接裂出一条重复书——这里就是防止那个改名的分支。
      */
