@@ -10,7 +10,8 @@ data class OtherSettings(
     val defaultToRead: Boolean = false,
     val notificationsPost: Boolean = true,
     val ignoreBatteryPermission: Boolean = true,
-    val firebaseEnable: Boolean = true,
+    // 分析/性能数据收集默认关闭，用户在设置里显式打开后才初始化 Firebase
+    val firebaseEnable: Boolean = false,
     val defaultBookTreeUri: String? = null,
     val antiAlias: Boolean = false,
     val replaceEnableDefault: Boolean = true,

@@ -6,10 +6,17 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.util.Log
+import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
+import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.utils.FileDoc
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 import splitties.init.appCtx
 import java.io.File
@@ -65,13 +72,17 @@ object LocalBookArchiveManager {
         return docId == rootDocId || docId.startsWith("$rootDocId/")
     }
 
+    /**
+     * 对外判断：该 URI 是否已在归档空间内（归档未启用时恒为 false）。
+     * 调用方据此跳过归档复制，直接按原 URI 入库，避免产生 "(1)" 副本重复书。
+     */
+    fun isArchiveUri(uri: Uri): Boolean = isEnabled() && isUnderArchive(uri)
+
     /** 导入新的本地 TXT 时调用，返回归档后的 URI；未启用、非 TXT 或失败时返回 null。 */
     fun archiveImportedTxt(source: Uri, fileName: String, expectedSize: Long? = null): Uri? {
         if (!isEnabled() || !isTxt(fileName) || isUnderArchive(source)) return null
         val dir = rootDocument() ?: return null
-        val copied = copyToDirectory(source, dir, fileName, expectedSize) ?: return null
-        deleteSource(source, expectedSize)
-        return copied.uri
+        return copyToDirectory(source, dir, fileName, expectedSize)?.uri
     }
 
     /**
@@ -92,6 +103,33 @@ object LocalBookArchiveManager {
     }.getOrNull()
 
     private fun isTxt(fileName: String?): Boolean = fileName?.endsWith(".txt", ignoreCase = true) == true
+
+    /**
+     * 入库成功后的统一收尾：删除最原始来源并按结果提示。
+     * 固定在应用级协程上执行——调用方 Activity 入库成功后会立即 finish() 跳阅读页，
+     * 挂在生命周期作用域上会被取消，导致删源丢失或被误报成导入失败。
+     */
+    fun postImportDeleteSourceAsync(source: Uri, archivedUri: Uri) {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val copiedSize = runCatching {
+                DocumentFile.fromSingleUri(appCtx, archivedUri)?.length()
+            }.getOrNull()?.takeIf { it > 0L }
+            // 用归档副本的实际字节数校验源文件，避免误删同名但内容不同的文件
+            val outcome = deleteSourceDetailed(source, copiedSize)
+            val messageRes = when (outcome) {
+                DeleteOutcome.DELETED, DeleteOutcome.ALREADY_GONE -> null
+                DeleteOutcome.SHARED_COPY -> R.string.txt_archive_delete_shared_s
+                DeleteOutcome.PERMISSION_DENIED -> R.string.txt_archive_delete_permission_s
+                else -> R.string.txt_archive_delete_failed_s
+            }
+            messageRes?.let {
+                // 入库后会自动跳到阅读页，普通 Toast 一闪而过，这里用长时提示说明源文件未删除的原因
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appCtx, it, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private fun copyToDirectory(
         source: Uri,
@@ -126,6 +164,26 @@ object LocalBookArchiveManager {
         }.onFailure {
             AppLog.put("LocalBookArchive copy failed: $desiredName\n${it.localizedMessage}", it)
         }.getOrNull()
+    }
+
+    /**
+     * 归档重名导入：若归档目录已存在同名文件，且书架里那条记录已读不到原文件（失效），
+     * 就把旧文件删掉腾出原名，让这次导入按原名落位。
+     * LocalBook 的查重按 bookUrl（含文件名）与 originName 匹配；一旦 uniqueFileName 改名成
+     * "xxx (1).txt"，两条查重路径都会落空，直接裂出一条重复书——这里就是防止那个改名的分支。
+     */
+    fun clearStaleArchiveDuplicate(fileName: String): Boolean {
+        if (!isEnabled() || !isTxt(fileName)) return false
+        val dir = rootDocument() ?: return false
+        val existing = dir.findFile(fileName) ?: return false
+        return runCatching {
+            val docId = runCatching { DocumentsContract.getDocumentId(existing.uri) }.getOrNull()
+            val underArchive = docId != null && isUnderArchive(existing.uri)
+            if (!underArchive) return@runCatching false
+            existing.delete()
+        }.onFailure {
+            AppLog.put("LocalBookArchive clear stale duplicate failed: $fileName\n${it.localizedMessage}", it)
+        }.getOrDefault(false)
     }
 
     private fun uniqueFileName(dir: DocumentFile, desired: String): String {
@@ -206,7 +264,13 @@ object LocalBookArchiveManager {
             }.getOrDefault(false)
             if (safDeleted) return DeleteOutcome.DELETED
         }
-        // 2. 解析真实路径后按本地文件删除（需要“所有文件访问权限”）
+        // 2. 解析真实路径后按本地文件删除（需要“所有文件访问权限”）。
+        //    路径解析只信任系统本地存储提供方；其他应用的 FileProvider 虽然常把真实路径
+        //    编码在 URI 中，但那也可能是恶意构造的——按路径删除会被用来误删共享存储里
+        //    同名同大小的任意文件，这里一律不解析，只报告为只读共享副本。
+        if (!localProvider && !isUnderArchive(source)) {
+            return DeleteOutcome.SHARED_COPY
+        }
         val path = resolveLocalPath(source, expectedSize)
         if (path.isNullOrBlank()) {
             Log.w(TAG, "Cannot resolve local path for $source")
@@ -315,7 +379,7 @@ object LocalBookArchiveManager {
     private fun deleteLocalPath(path: String, expectedSize: Long?, expectedName: String? = null): DeleteOutcome {
         if (path.isBlank()) return DeleteOutcome.FAILED
         val file = File(path)
-        if (!file.exists()) return DeleteOutcome.FAILED
+        if (!file.exists()) return DeleteOutcome.ALREADY_GONE
         val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
         if (!isSharedStoragePath(canonical)) return DeleteOutcome.SHARED_COPY
         if (expectedSize != null && expectedSize > 0L && file.length() != expectedSize) {

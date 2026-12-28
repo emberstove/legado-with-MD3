@@ -75,7 +75,7 @@
             android:title="@string/background_permission" />
 
         <io.legado.app.lib.prefs.SwitchPreference
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:key="firebaseEnable"
             android:summary="@string/firebase_enable_summary"
             android:title="@string/firebase_enable_title" />

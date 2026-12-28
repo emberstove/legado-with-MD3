@@ -316,13 +316,23 @@ object LocalBook {
         newExport: NewExport? = null,
     ): Book {
         if (rawInput.size == 0L) throw EmptyFileException("Unexpected empty File")
-        val input = if (newExport == null && !comicArchive) {
+        // 归档只负责复制；源文件的删除推迟到入库成功之后（deleteSourceAfterImport），
+        // 避免入库抛异常时源已删、归档副本成孤儿的中间态。
+        val archived = if (newExport == null && !comicArchive) {
+            // 同名 TXT 二次导入：归档目录里的旧文件对应的书已读不到原文件时，
+            // 先清掉旧文件让本次导入按原名落位，否则 uniqueFileName 改名后
+            // bookUrl/originName 两条查重路径都落空，会裂出 "xxx (1)" 重复书。
+            findReusableStaleLocalBookByFileName(rawInput.name)?.let { stale ->
+                LocalBookArchiveManager.clearStaleArchiveDuplicate(rawInput.name)
+                stale
+            }
             LocalBookArchiveManager.archiveImportedTxt(rawInput.uri, rawInput.name, rawInput.size)?.let {
                 FileDoc.fromUri(it, false)
-            } ?: rawInput
+            }
         } else {
-            rawInput
+            null
         }
+        val input = archived ?: rawInput
         val (fileName, _, _, updateTime) = input
         val bookUrl = input.toString()
         val type = if (comicArchive) {
@@ -339,7 +349,9 @@ object LocalBook {
             // 直接 insert 会再裂出一条同名书，应先把它接回这次导入的文件。
             val reusableBook = if (newExport == null) findReusableStaleLocalBook(bookUrl, fileName) else null
             if (reusableBook != null) {
-                return rebindLocalBook(reusableBook, bookUrl, fileName, type.takeIf { comicArchive })
+                val rebound = rebindLocalBook(reusableBook, bookUrl, fileName, type.takeIf { comicArchive })
+                deleteSourceAfterImport(rawInput, archived)
+                return rebound
             }
             // The recovery TXT exporter already knows these fields; the file name may be truncated or numbered.
             val nameAuthor = newExport?.knownNameAuthor ?: analyzeNameAuthor(fileName)
@@ -368,10 +380,21 @@ object LocalBook {
             appDb.bookChapterDao.delByBook(bookUrl)
             appDb.bookDao.update(book)
         }
+        deleteSourceAfterImport(rawInput, archived)
         // 同路径重导时 latestChapterTime 固定为 0、新建导入也可能沿用移出书架前的校验戳，
         // 替换后的文件可能保持同一校验戳，必须按书籍失效大小缓存，否则会继续命中旧文件的大小
         LocalBookMetricInvalidation.notifyChanged(bookUrl)
         return book
+    }
+
+    /**
+     * 入库（新建/更新/接回复用记录）成功后删除导入来源。
+     * 批量导入把本函数放在 SQLite 事务里调用，SAF 删除在这里异步化，
+     * 不让事务等待文件系统 IO；外部打开路径由 FileAssociationActivity 自己收尾。
+     */
+    private fun deleteSourceAfterImport(rawInput: FileDoc, archived: FileDoc?) {
+        if (archived == null || rawInput.uri == archived.uri) return
+        LocalBookArchiveManager.postImportDeleteSourceAsync(rawInput.uri, archived.uri)
     }
 
     /**
@@ -387,6 +410,18 @@ object LocalBook {
             importedFileName = fileName,
             importedBookUrl = importedBookUrl,
         )
+    }
+
+    /**
+     * [findReusableStaleLocalBook] 的只探测版本：按文件名判断是否有一条读不到原文件的
+     * 旧记录。归档改名决策（是否清掉归档目录里的同名旧文件）只依赖这个判据，
+     * 不带 [planLocalBookImportReuse] 的接回副作用。
+     */
+    private fun findReusableStaleLocalBookByFileName(fileName: String): Book? {
+        if (fileName.isBlank()) return null
+        val existingBook = appDb.bookDao.getBookByFileName(fileName) ?: return null
+        if (isBookFileReadable(existingBook)) return null
+        return existingBook
     }
 
     /**

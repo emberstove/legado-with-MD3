@@ -114,6 +114,21 @@ android {
             matchingFallbacks += listOf("release")
             versionNameSuffix = "-noR8"
         }
+        // 个人提速验证版：沿用 debug 的包名后缀与调试证书（可覆盖安装 debug 包、保留数据），
+        // 但关闭 debuggable 并开启 R8 与资源压缩；versionName 带 _fast 后缀与 debug 包区分。
+        create("fast") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "_fast"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+                "cronet-proguard-rules.pro"
+            )
+        }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             if (project.hasProperty("RELEASE_STORE_FILE")) {
@@ -172,6 +187,9 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // fast 构建类型复用 debug 的本地化资源覆盖（应用名“阅读·D / legado·D”等），
+        // 保证安装后桌面/安装器显示的名称仍带 D，与官方版和旧 debug 版可区分。
+        getByName("fast").res.srcDir("src/debug/res")
     }
 
     lint {

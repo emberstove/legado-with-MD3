@@ -41,16 +41,52 @@ class BookSourceCheckRepository(
     private val _state = MutableStateFlow(BookSourceCheckState())
     override val state = _state.asStateFlow()
 
+    /**
+     * 校验期间逐源写结果的并发容器。全量校验 2500+ 源时每个源要更新 2 次，
+     * 若沿用「StateFlow 里整张 Map 复制替换」的写法，一轮就是 5000+ 次全表复制，
+     * 足以耗尽 Java 堆（实测曾触发 OutOfMemoryError）。
+     * StateFlow 只承载节流后的快照，详见 [publishSnapshot]。
+     */
+    private val checkResults = java.util.concurrent.ConcurrentHashMap<String, BookSourceCheckResult>()
+
+    /** 上次对外发布快照的时间，用于把高频的逐源更新合并成低频的 StateFlow 发射。 */
+    private var lastPublishAt = 0L
+
+    private val publishLock = Any()
+
+    /** 当前正在校验的源名（checkOne 置 Running 时写入），节流快照直接透传。 */
+    @Volatile
+    private var currentSourceName: String = ""
+
+    /** 把并发容器的内容固化成对外的 StateFlow 快照；同一节流窗口内的更新合并。 */
+    private fun publishSnapshot(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        synchronized(publishLock) {
+            if (!force && now - lastPublishAt < PUBLISH_INTERVAL_MILLIS) return
+            lastPublishAt = now
+        }
+        val results = checkResults.toMap()
+        _state.update { state ->
+            state.copy(
+                completed = results.values.count { it.status.isTerminal },
+                currentSourceName = currentSourceName,
+                results = results,
+            )
+        }
+    }
+
     override suspend fun check(sourceIds: Set<String>, keyword: String) {
         if (sourceIds.isEmpty() || _state.value.isRunning) return
         val settings = settingsGateway.currentSettings
+        checkResults.clear()
+        currentSourceName = ""
+        sourceIds.forEach { id -> checkResults[id] = BookSourceCheckResult(BookSourceCheckStatus.Pending) }
         _state.value = BookSourceCheckState(
             isRunning = true,
             total = sourceIds.size,
-            results = sourceIds.associateWith {
-                BookSourceCheckResult(BookSourceCheckStatus.Pending)
-            },
+            results = checkResults.toMap(),
         )
+        lastPublishAt = System.currentTimeMillis()
         val dispatcher = Executors.newFixedThreadPool(settings.threadCount)
             .asCoroutineDispatcher()
         var completedNormally = false
@@ -80,20 +116,22 @@ class BookSourceCheckRepository(
             } else {
                 BookSourceCheckStatus.Cancelled
             }
-            _state.update { state ->
-                val results = state.results.mapValues { (_, result) ->
-                    if (result.status.isTerminal) result
-                    else BookSourceCheckResult(
+            // 收尾：把仍处于 Pending/Running 的源按 id 就地改判为未完成状态，再强制发布最终快照
+            checkResults.forEach { (id, result) ->
+                if (!result.status.isTerminal) {
+                    checkResults[id] = BookSourceCheckResult(
                         status = unfinishedStatus,
                         failure = BookSourceCheckFailure.Incomplete
                             .takeIf { completedNormally },
                     )
                 }
+            }
+            publishSnapshot(force = true)
+            _state.update { state ->
                 state.copy(
                     isRunning = false,
-                    completed = results.values.count { it.status.isTerminal },
+                    completed = state.results.values.count { it.status.isTerminal },
                     currentSourceName = "",
-                    results = results,
                 )
             }
         }
@@ -167,21 +205,12 @@ class BookSourceCheckRepository(
         failure: BookSourceCheckFailure? = null,
         detail: String? = null,
     ) {
-        _state.update { state ->
-            val previous = state.results[id]
-            val completed = when {
-                previous?.status?.isTerminal == true -> state.completed
-                status.isTerminal -> state.completed + 1
-                else -> state.completed
-            }
-            state.copy(
-                completed = completed,
-                currentSourceName = name.ifBlank { state.currentSourceName },
-                results = state.results + (
-                    id to BookSourceCheckResult(status, failure, detail)
-                    ),
-            )
+        // 就地写并发容器 + 节流发布；不复制整张 Map，是 OOM 修复的核心。
+        if (status == BookSourceCheckStatus.Running && name.isNotBlank()) {
+            currentSourceName = name
         }
+        checkResults[id] = BookSourceCheckResult(status, failure, detail)
+        publishSnapshot()
     }
 
     private suspend fun checkSource(
@@ -342,6 +371,9 @@ class BookSourceCheckRepository(
 
 internal const val TYPE_SEARCH = "搜索"
 internal const val TYPE_DISCOVERY = "发现"
+
+/** 校验进度对外发布的最小间隔：同一窗口内的逐源更新合并成一次 StateFlow 发射。 */
+private const val PUBLISH_INTERVAL_MILLIS = 500L
 internal const val GROUP_TIMEOUT = "校验超时"
 internal const val GROUP_JS_INVALID = "js失效"
 internal const val GROUP_SITE_INVALID = "网站失效"

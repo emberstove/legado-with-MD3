@@ -42,7 +42,8 @@ class OtherConfigViewModel(
     private val _uiState = MutableStateFlow(
         otherSettingsGateway.currentSettings.toUiState(initialState).copy(
             txtArchiveEnabled = importBookSettingsGateway.currentSettings.txtArchiveEnabled,
-            txtArchiveTreeUri = importBookSettingsGateway.currentSettings.txtArchiveTreeUri,
+            txtArchiveTreeUri = importBookSettingsGateway.currentSettings.txtArchiveTreeUri
+                ?.let(::formatArchiveTreeUri),
             mediaButtonOnExit = readAloudSettingsGateway.currentSettings.mediaButtonOnExit,
             readAloudByMediaButton =
                 readAloudSettingsGateway.currentSettings.readAloudByMediaButton,
@@ -71,7 +72,7 @@ class OtherConfigViewModel(
                 _uiState.update {
                     it.copy(
                         txtArchiveEnabled = settings.txtArchiveEnabled,
-                        txtArchiveTreeUri = settings.txtArchiveTreeUri,
+                        txtArchiveTreeUri = settings.txtArchiveTreeUri?.let(::formatArchiveTreeUri),
                     )
                 }
             }
@@ -220,6 +221,23 @@ class OtherConfigViewModel(
                 .onFailure { showMessage(it.localizedMessage ?: "设置失败") }
         }
     }
+
+    /**
+     * 把归档目录的 tree URI 转成人类可读路径显示（如 /storage/emulated/0/我的文件/legado/TXT）。
+     * 仅处理系统本地存储 provider；其他 provider 退回文档 ID 的解码形式。
+     */
+    private fun formatArchiveTreeUri(treeUri: String): String = runCatching {
+        val uri = android.net.Uri.parse(treeUri)
+        val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
+        val volume = docId.substringBefore(':')
+        val relative = docId.substringAfter(':', "")
+        when {
+            volume.equals("primary", true) ->
+                android.os.Environment.getExternalStorageDirectory().absolutePath +
+                    if (relative.isEmpty()) "" else "/$relative"
+            else -> android.net.Uri.decode(docId)
+        }
+    }.getOrDefault(treeUri)
 
     private fun updateReadAloudSetting(
         transform: (ReadAloudSettings) -> ReadAloudSettings,

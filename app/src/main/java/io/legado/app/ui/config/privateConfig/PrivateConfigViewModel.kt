@@ -102,8 +102,12 @@ class PrivateConfigViewModel(
             PrivateConfigIntent.RequestBatteryPermission ->
                 _effects.tryEmit(PrivateConfigEffect.RequestBatteryPermission)
 
-            is PrivateConfigIntent.SetFirebaseEnabled -> updateOtherSettings {
-                it.copy(firebaseEnable = intent.enabled)
+            is PrivateConfigIntent.SetFirebaseEnabled -> {
+                updateOtherSettings {
+                    it.copy(firebaseEnable = intent.enabled)
+                }
+                // 开关即时生效：收集状态随设置立即启停，无需重启应用
+                io.legado.app.utils.FirebaseManager.setEnabled(appCtx, intent.enabled)
             }
         }
     }

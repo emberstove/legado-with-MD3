@@ -243,6 +243,12 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
     }
 
     private fun importBookWithArchive(uri: Uri) {
+        // 已在归档空间内的 TXT 直接按原 URI 入库：同 bookUrl 会命中已有记录走更新，
+        // 绝不回落到默认目录复制流程，否则会生成 "xxx (1).txt" 重复书。
+        if (LocalBookArchiveManager.isArchiveUri(uri)) {
+            viewModel.importBook(uri)
+            return
+        }
         lifecycleScope.launch {
             val archivedUri = withContext(IO) {
                 runCatching { LocalBookArchiveManager.archiveExternalTxt(uri) }.getOrNull()
@@ -265,44 +271,32 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
         }
     }
 
-    /** 归档副本已生成：先入库，再删除最原始来源；入库失败则清理归档副本并保留源文件。 */
+    /**
+     * 归档副本已生成：先入库，再删除最原始来源；入库失败则清理归档副本并保留源文件。
+     * 删除源文件与提示不依赖本 Activity 的生命周期——入库成功会立刻 finish() 跳阅读页，
+     * 若挂在 lifecycleScope 上，收尾协程会被取消，提示丢失或被误报成导入失败。
+     */
     private fun importArchivedTxt(source: Uri, archivedUri: Uri) {
         lifecycleScope.launch {
-            var outcome = LocalBookArchiveManager.DeleteOutcome.FAILED
             runCatching {
                 withContext(IO) {
                     try {
                         viewModel.importBook(archivedUri)
                     } catch (error: Throwable) {
-                        DocumentFile.fromSingleUri(this@FileAssociationActivity, archivedUri)?.delete()
+                        DocumentFile.fromSingleUri(appCtx, archivedUri)?.delete()
                         throw error
                     }
-                    // 用归档副本的实际字节数校验源文件，避免误删同名但内容不同的文件
-                    val copiedSize = runCatching {
-                        DocumentFile.fromSingleUri(this@FileAssociationActivity, archivedUri)?.length()
-                    }.getOrNull()?.takeIf { it > 0L }
-                    outcome = LocalBookArchiveManager.deleteSourceDetailed(source, copiedSize)
                 }
-            }.onSuccess {
-                val messageRes = when (outcome) {
-                    LocalBookArchiveManager.DeleteOutcome.DELETED,
-                    LocalBookArchiveManager.DeleteOutcome.ALREADY_GONE -> null
-                    LocalBookArchiveManager.DeleteOutcome.SHARED_COPY -> R.string.txt_archive_delete_shared_s
-                    LocalBookArchiveManager.DeleteOutcome.PERMISSION_DENIED -> R.string.txt_archive_delete_permission_s
-                    else -> R.string.txt_archive_delete_failed_s
-                }
-                if (messageRes != null) {
-                    // 入库后会自动跳到阅读页，普通 Toast 一闪而过，这里用长时提示说明源文件未删除的原因
-                    Toast.makeText(appCtx, messageRes, Toast.LENGTH_LONG).show()
-                }
-            }.onFailure {
-                val msg = "归档导入 TXT 失败\n${it.localizedMessage}"
-                AppLog.put(msg, it)
+            }.onFailure { error ->
+                val msg = "归档导入 TXT 失败\n${error.localizedMessage}"
+                AppLog.put(msg, error)
                 toastOnUi(msg)
                 handler.postDelayed(2000) {
                     finish()
                 }
+                return@launch
             }
+            LocalBookArchiveManager.postImportDeleteSourceAsync(source, archivedUri)
         }
     }
 
