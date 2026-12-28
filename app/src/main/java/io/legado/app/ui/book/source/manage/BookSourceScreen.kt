@@ -940,6 +940,13 @@ private fun BookSourceItemMenu(
     }
 }
 
+/**
+ * 识别校验书源自动写入的分组：与 BookSource.getInvalidGroupNames() 的「失效 / 校验超时」
+ * 口径一致，并覆盖校验写入的「xx规则为空」等分组。
+ */
+private fun isCheckRelatedGroup(group: String): Boolean =
+    group.contains("失效") || group.contains("超时") || group.contains("规则为空")
+
 @Composable
 private fun BookSourceGroupFilterSheet(
     show: Boolean,
@@ -957,11 +964,18 @@ private fun BookSourceGroupFilterSheet(
         stringResource(R.string.enabled_explore) to BookSourceViewModel.FILTER_ENABLED_EXPLORE,
         stringResource(R.string.disabled_explore) to BookSourceViewModel.FILTER_DISABLED_EXPLORE,
     )
-    val otherOptions = state.groups.map { group ->
+    // 校验书源产生的分组（校验超时、js失效、网站失效、xx目录/正文失效、xx规则为空等）
+    // 归入「默认分组」区，避免与用户自定义分组混在「其他分组」里；
+    // 筛选键仍为 group:<名称>，筛选行为不变。
+    val checkRelatedOptions = state.groups.filter(::isCheckRelatedGroup).map { group ->
         group to "${BookSourceViewModel.PREFIX_GROUP}$group"
     }
-    val filteredDefaultOptions = remember(defaultOptions, query) {
-        if (query.isBlank()) defaultOptions else defaultOptions.filter { (label, _) ->
+    val otherOptions = state.groups.filterNot(::isCheckRelatedGroup).map { group ->
+        group to "${BookSourceViewModel.PREFIX_GROUP}$group"
+    }
+    val allDefaultOptions = defaultOptions + checkRelatedOptions
+    val filteredDefaultOptions = remember(allDefaultOptions, query) {
+        if (query.isBlank()) allDefaultOptions else allDefaultOptions.filter { (label, _) ->
             label.contains(query, ignoreCase = true)
         }
     }
