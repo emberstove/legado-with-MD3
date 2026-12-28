@@ -1320,7 +1320,7 @@
     <string name="txt_archive_enabled_s">导入时移入归档目录根文件夹并删除源文件；分类只保存在书架中，更改分类不移动文件。从其他应用打开的文件需开启“所有文件访问权限”才能删除</string>
     <string name="txt_archive_permission_rationale">自动归档需要先把 TXT 复制到归档目录，再删除原文件。请在接下来的页面中允许「所有文件访问权限」。</string>
     <string name="txt_archive_delete_shared_s">已复制到归档目录。该 TXT 是其他应用临时共享的只读副本，阅读无法自动删除原文件，请回到来源应用或原文件管理器中手动删除。</string>
-    <string name="txt_archive_delete_permission_s">已复制到归档目录，但未能删除源文件。请在系统设置中为「阅读」开启“所有文件访问权限”后重试。</string>
+    <string name="txt_archive_delete_permission_s">已复制到归档目录，但未能删除源文件。请在系统设置中为「阅读·D」开启“所有文件访问权限”后重试。</string>
     <string name="txt_archive_delete_failed_s">已复制到归档目录，但未能自动删除源文件，请手动删除。</string>
     <string name="txt_archive_tree_uri_t">TXT 归档目录</string>
     <string name="select_book_folder">选择保存书籍的文件夹</string>
