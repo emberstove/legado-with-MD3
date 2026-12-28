@@ -17,35 +17,43 @@ object IntentData {
 
     private class Entry(val data: Any, val createdAt: Long)
 
+    /** 所有访问路径共用同一把锁，避免 @Synchronized 与 ReentrantLock 分别保护同一 map。 */
     private val lock = ReentrantLock()
     private val bigData = mutableMapOf<String, Entry>()
-
-    @Synchronized
-    fun put(key: String, data: Any?): String {
-        data?.let {
-            bigData[key] = Entry(it, System.currentTimeMillis())
-        }
-        return key
-    }
-
-    fun put(data: Any?): String {
-        val key = System.currentTimeMillis().toString()
-        lock.withLock {
-            evictExpired()
-            bigData[key] = Entry(data!!, System.currentTimeMillis())
-        }
-        return key
-    }
+    private var sequence = 0L
 
     @Suppress("UNCHECKED_CAST")
-    @Synchronized
     fun <T> get(key: String?): T? {
         if (key == null) return null
-        val entry = bigData.remove(key) ?: return null
-        return entry.data as? T
+        return lock.withLock {
+            val entry = bigData.remove(key) ?: return@withLock null
+            entry.data as? T
+        }
     }
 
-    /** 清理超时未取走的条目；超上限时丢弃最旧的。仅在无参 [put] 路径上惰性执行。 */
+    fun put(key: String, data: Any?): String {
+        lock.withLock {
+            evictExpired()
+            if (data != null) {
+                bigData[key] = Entry(data, System.currentTimeMillis())
+            }
+        }
+        return key
+    }
+
+    /** 生成进程内唯一 key；同毫秒多次写入不会互相覆盖。data 为 null 时不入表，避免 NPE。 */
+    fun put(data: Any?): String {
+        return lock.withLock {
+            evictExpired()
+            val key = "${System.currentTimeMillis()}-${sequence++}"
+            if (data != null) {
+                bigData[key] = Entry(data, System.currentTimeMillis())
+            }
+            key
+        }
+    }
+
+    /** 清理超时未取走的条目；超上限时丢弃最旧的。调用方必须持有 [lock]。 */
     private fun evictExpired() {
         val now = System.currentTimeMillis()
         bigData.entries.removeAll { now - it.value.createdAt > TTL_MILLIS }

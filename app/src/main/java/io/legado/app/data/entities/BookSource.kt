@@ -237,9 +237,10 @@ data class BookSource(
         return default
     }
 
+    /** 校验产生的分组名；与书源管理页 isCheckRelatedGroup 的口径保持一致。 */
     fun getInvalidGroupNames(): String {
         return bookSourceGroup?.splitNotBlank(AppPattern.splitGroupRegex)?.toHashSet()?.filter {
-            "失效" in it || it == "校验超时"
+            "失效" in it || "超时" in it || "规则为空" in it
         }?.joinToString() ?: ""
     }
 

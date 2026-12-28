@@ -84,16 +84,20 @@ object LocalBookArchiveManager {
         val dir = rootDocument() ?: return null
         // 归档目录里已有同名文件且内容一致：直接复用它，不生成 "(1)" 副本——
         // 书架那条同名书本来就指向这份文件，重新导入应当走「同 bookUrl 更新」路径。
+        // 只比字节数会让「同名同大小但不同内容」的 TXT 误复用，因此再做流式内容比对。
         dir.findFile(fileName)?.let { existing ->
-            val sameContent = expectedSize == null || expectedSize <= 0L || existing.length() == expectedSize
-            if (sameContent) return existing.uri
+            if (isSameSize(expectedSize, existing.length()) &&
+                sameContent(source, existing.uri, expectedSize)
+            ) {
+                return existing.uri
+            }
         }
         return copyToDirectory(source, dir, fileName, expectedSize)?.uri
     }
 
     /**
      * 外部打开/分享的 TXT：直接复制到归档根目录并返回新 URI，由调用方在入库成功后删除最原始来源。
-     * 已在归档目录内的文件不重复搬运；归档目录已有同名文件且字节数一致时直接复用该文件
+     * 已在归档目录内的文件不重复搬运；归档目录已有同名文件且内容一致时直接复用该文件
      * （书架同名书走「同 bookUrl 更新」路径，不生成 "(1)" 副本）；
      * 未启用、非 TXT 或失败时返回 null 让调用方回落原流程。
      */
@@ -103,9 +107,49 @@ object LocalBookArchiveManager {
         if (!isTxt(doc.name) || doc.size <= 0L) return null
         val dir = rootDocument() ?: return null
         dir.findFile(doc.name)?.let { existing ->
-            if (existing.length() == doc.size) return existing.uri
+            if (existing.length() == doc.size && sameContent(source, existing.uri, doc.size)) {
+                return existing.uri
+            }
         }
         return copyToDirectory(source, dir, doc.name, doc.size)?.uri
+    }
+
+    private fun isSameSize(expected: Long?, actual: Long): Boolean =
+        expected == null || expected <= 0L || expected == actual
+
+    /** 流式逐块比对两个 URI 的内容；任一打不开或读取异常时保守返回 false，走复制路径。 */
+    private fun sameContent(source: Uri, existing: Uri, expectedSize: Long?): Boolean {
+        val left = runCatching { appCtx.contentResolver.openInputStream(source) }.getOrNull() ?: return false
+        val right = runCatching { appCtx.contentResolver.openInputStream(existing) }.getOrNull()
+        if (right == null) {
+            runCatching { left.close() }
+            return false
+        }
+        return try {
+            val bufA = ByteArray(64 * 1024)
+            val bufB = ByteArray(64 * 1024)
+            var consumed = 0L
+            var readA: Int
+            var readB: Int
+            do {
+                readA = left.read(bufA)
+                readB = right.read(bufB)
+                if (readA != readB) return false
+                if (readA > 0) {
+                    for (i in 0 until readA) {
+                        if (bufA[i] != bufB[i]) return false
+                    }
+                    consumed += readA
+                }
+            } while (readA > 0)
+            expectedSize == null || expectedSize <= 0L || consumed == expectedSize
+        } catch (e: Exception) {
+            Log.w(TAG, "Content compare failed: ${e.javaClass.simpleName}: ${e.localizedMessage}")
+            false
+        } finally {
+            runCatching { left.close() }
+            runCatching { right.close() }
+        }
     }
 
     private fun parseBookUri(bookUrl: String): Uri? = runCatching {
@@ -318,45 +362,7 @@ object LocalBookArchiveManager {
             }
         }
         // MediaStore 文档及其他本地 content URI：直接查 _data 列拿真实路径
-        queryDataColumn(uri)?.let { return it }
-        // 其他应用的 FileProvider（如文件管理器、网盘客户端的“打开方式”）常把真实路径编码在 URI 中，
-        // 例如 /external/Download/a.txt、/root/storage/emulated/0/...；
-        // 只在解析出的文件存在、位于共享存储且文件名与字节数都与来源一致时才采用，避免误删。
-        return providerPathCandidates(uri).firstOrNull { candidate ->
-            val file = File(candidate)
-            file.exists() &&
-                isSharedStoragePath(runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)) &&
-                (expectedSize == null || expectedSize <= 0L || file.length() == expectedSize)
-        }
-    }
-
-    private fun providerPathCandidates(uri: Uri): List<String> {
-        val result = mutableListOf<String>()
-        val externalRoot = Environment.getExternalStorageDirectory().absolutePath
-        val decoded = runCatching { Uri.decode(uri.toString()) }.getOrDefault(uri.toString())
-        listOf("/storage/emulated/0/", "/storage/self/primary/", "/storage/0/").forEach { marker ->
-            val index = decoded.indexOf(marker)
-            if (index >= 0) {
-                val tail = decoded.substring(index).substringBefore('?')
-                result += if (marker == "/storage/emulated/0/") tail else externalRoot + "/" + tail.substringAfter(marker)
-            }
-        }
-        val pathOnly = decoded.substringAfter("://").substringAfter('/', "")
-        listOf("/sdcard/", "$externalRoot/").forEach { marker ->
-            val index = pathOnly.indexOf(marker)
-            if (index >= 0) result += pathOnly.substring(index)
-        }
-        val segments = uri.pathSegments ?: emptyList()
-        if (segments.size >= 2) {
-            val rest = segments.drop(1).joinToString("/")
-            when (segments.first().lowercase()) {
-                "external", "external_storage", "primary", "sdcard", "external_files" ->
-                    result += "$externalRoot/$rest"
-                "root" -> result += "/$rest"
-                "storage" -> result += "/storage/$rest"
-            }
-        }
-        return result.filter { it.startsWith("/") }.distinct()
+        return queryDataColumn(uri)
     }
 
     private fun externalStorageDocIdToPath(docId: String): String? {

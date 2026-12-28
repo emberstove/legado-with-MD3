@@ -342,22 +342,16 @@ class ReadAloudPlayerCoordinator(
             it.copy(
                 ttsTimer = timer,
                 timerMode = ReadAloudTimerMode.Minute.storageValue,
-                // 两种模式互斥：切到分钟模式时清掉章节配额，避免两个倒计时同时生效
-                timerChapters = 0,
             )
         }
         ReadAloud.setTimer(application, timer)
+        // 运行时互斥：停掉章节倒计时，但保留已保存的章节配额
+        ReadAloud.setTimerChapters(application, 0)
     }
 
-    /** 切换定时模式；切过去的模式若没设过值，等于关闭定时。 */
+    /** 切换定时模式；两种模式的配额都保留，切回时恢复，运行时只启用当前模式。 */
     suspend fun setTimerMode(mode: ReadAloudTimerMode) {
-        readAloudSettingsGateway.update {
-            it.copy(
-                timerMode = mode.storageValue,
-                ttsTimer = if (mode == ReadAloudTimerMode.Chapter) 0 else it.ttsTimer,
-                timerChapters = if (mode == ReadAloudTimerMode.Minute) 0 else it.timerChapters,
-            )
-        }
+        readAloudSettingsGateway.update { it.copy(timerMode = mode.storageValue) }
         val settings = readAloudSettingsGateway.currentSettings
         ReadAloud.setTimer(
             application,
@@ -376,10 +370,11 @@ class ReadAloudPlayerCoordinator(
             it.copy(
                 timerChapters = quota,
                 timerMode = ReadAloudTimerMode.Chapter.storageValue,
-                ttsTimer = 0,
             )
         }
         ReadAloud.setTimerChapters(application, quota)
+        // 运行时互斥：停掉分钟倒计时，但保留已保存的分钟值
+        ReadAloud.setTimer(application, 0)
     }
 
     /** 分钟定时到点后是否读完本章再停。 */

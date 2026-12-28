@@ -64,29 +64,32 @@ class BookSourceCheckRepository(
         synchronized(publishLock) {
             if (!force && now - lastPublishAt < PUBLISH_INTERVAL_MILLIS) return
             lastPublishAt = now
-        }
-        val results = checkResults.toMap()
-        _state.update { state ->
-            state.copy(
-                completed = results.values.count { it.status.isTerminal },
-                currentSourceName = currentSourceName,
-                results = results,
-            )
+            // 快照与节流判定同锁，避免与 check() 开头的 clear/初始化交错成混合快照
+            val results = checkResults.toMap()
+            _state.update { state ->
+                state.copy(
+                    completed = results.values.count { it.status.isTerminal },
+                    currentSourceName = currentSourceName,
+                    results = results,
+                )
+            }
         }
     }
 
     override suspend fun check(sourceIds: Set<String>, keyword: String) {
         if (sourceIds.isEmpty() || _state.value.isRunning) return
         val settings = settingsGateway.currentSettings
-        checkResults.clear()
-        currentSourceName = ""
-        sourceIds.forEach { id -> checkResults[id] = BookSourceCheckResult(BookSourceCheckStatus.Pending) }
-        _state.value = BookSourceCheckState(
-            isRunning = true,
-            total = sourceIds.size,
-            results = checkResults.toMap(),
-        )
-        lastPublishAt = System.currentTimeMillis()
+        synchronized(publishLock) {
+            checkResults.clear()
+            currentSourceName = ""
+            sourceIds.forEach { id -> checkResults[id] = BookSourceCheckResult(BookSourceCheckStatus.Pending) }
+            _state.value = BookSourceCheckState(
+                isRunning = true,
+                total = sourceIds.size,
+                results = checkResults.toMap(),
+            )
+            lastPublishAt = System.currentTimeMillis()
+        }
         val dispatcher = Executors.newFixedThreadPool(settings.threadCount)
             .asCoroutineDispatcher()
         var completedNormally = false

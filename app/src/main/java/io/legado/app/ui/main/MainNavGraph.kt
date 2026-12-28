@@ -210,17 +210,20 @@ import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** 全屏书页（阅读/漫画）走普通 nav3 场景：与文本阅读页同一段 600ms 交叉淡入淡出。 */
+/**
+ * 全屏书页（阅读/漫画）走普通 nav3 场景：进入保留 600ms 交叉淡入淡出，
+ * 退回书架单独缩短到 240ms（仍保留过渡，不做瞬时切换），与共享元素退场时长对齐。
+ */
 private fun readerEntryMetadata(predictiveBackEnabled: Boolean) = metadata {
     put(NavDisplay.TransitionKey) {
         fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
     }
     put(NavDisplay.PopTransitionKey) {
-        fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
+        fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))
     }
     if (predictiveBackEnabled) {
         put(NavDisplay.PredictivePopTransitionKey) { _ ->
-            fadeIn(animationSpec = tween(600)) togetherWith fadeOut(animationSpec = tween(600))
+            fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(240))
         }
     }
 }

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,10 +80,6 @@ fun ReadAloudConfigContent(
 ) {
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 3 })
     val scope = rememberCoroutineScope()
-    // 背景音乐总音量只在松手时提交：拖动中每像素写 prefs 并回灌会让滑块来回跳
-    var bgmVolumePreview by remember(state.bgmVolume) {
-        mutableFloatStateOf(state.bgmVolume * 100f)
-    }
     // 双向：宿主给的 tab 推着 pager 走（弹层重建后停在原页），滑页/点 tab 再写回宿主
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab) pagerState.scrollToPage(selectedTab)
@@ -529,9 +524,10 @@ fun ReadAloudConfigContent(
                         valueRange = 0f..100f,
                         steps = 19,
                         valueLabel = { "${it.roundToInt()}%" },
-                        onValueChange = { bgmVolumePreview = it },
-                        onValueChangeFinished = {
-                            onIntent(ReadBookIntent.SetBgmVolume(bgmVolumePreview / 100f))
+                        // 只更新组件内部预览，松手时由回调提交最终值，避免每像素写 prefs 回灌
+                        onValueChange = {},
+                        onValueChangeFinished = { finalValue ->
+                            onIntent(ReadBookIntent.SetBgmVolume(finalValue / 100f))
                         },
                     )
                     TinyClickableSettingItem(

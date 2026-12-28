@@ -941,8 +941,8 @@ private fun BookSourceItemMenu(
 }
 
 /**
- * 识别校验书源自动写入的分组：与 BookSource.getInvalidGroupNames() 的「失效 / 校验超时」
- * 口径一致，并覆盖校验写入的「xx规则为空」等分组。
+ * 识别校验书源自动写入的分组：与 BookSource.getInvalidGroupNames() 的
+ * 「失效 / 超时 / 规则为空」口径一致。
  */
 private fun isCheckRelatedGroup(group: String): Boolean =
     group.contains("失效") || group.contains("超时") || group.contains("规则为空")

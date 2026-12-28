@@ -667,8 +667,9 @@ fun ReadBookRouteScreen(
         remember(displayConfiguration) { platformCapabilities.displayCornerRadiusPx }
     // 控制器自己发起的关闭（菜单里的「退出阅读」等）复用同一条退栈路径。
     SideEffect { controller.onClose = requestClose }
-    // 阅读页是普通 nav3 目的地：转场是 `readerEntryMetadata` 的 600ms 交叉淡入淡出，
-    // 封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，从封面那一格长到满屏。
+    // 阅读页是普通 nav3 目的地：进入走 `readerEntryMetadata` 的 600ms 交叉淡入淡出，
+    // 退回缩短到 240ms；封面飞行交给共享元素 —— 正文被当成「只裁剪、不缩放」的一块面，
+    // 从封面那一格长到满屏（反向收回同样提速）。
     Box(
         Modifier
             .fillMaxSize()

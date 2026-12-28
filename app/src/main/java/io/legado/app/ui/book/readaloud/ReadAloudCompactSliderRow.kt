@@ -97,7 +97,8 @@ fun ReadAloudCompactSliderRow(
     steps: Int,
     valueLabel: (Float) -> String,
     onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit,
+    /** 松手/无障碍提交时回调最终值，调用方无需再维护一份外部预览状态。 */
+    onValueChangeFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     /** 替代 [icon] 的自定义左侧区域，例如可点击切换定时方式的图标按钮。 */
@@ -167,7 +168,7 @@ fun ReadAloudCompactSliderRow(
                 },
                 onValueChangeFinished = {
                     isDragging = false
-                    onValueChangeFinished()
+                    onValueChangeFinished(sliderValue)
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -279,7 +280,9 @@ private fun ReadAloudCompactSlider(
 
     fun snapFraction(target: Float): Float {
         val clamped = target.coerceIn(0f, 1f)
-        return if (steps <= 0) clamped else (clamped * steps).roundToInt() / steps.toFloat()
+        // Material3 的 steps 表示「档数 - 1」，因此实际档数是 steps + 1
+        val intervals = steps + 1
+        return if (intervals <= 1) clamped else (clamped * intervals).roundToInt() / intervals.toFloat()
     }
 
     fun valueAtFraction(target: Float): Float =
