@@ -60,7 +60,8 @@ interface ReaderLayoutController {
     suspend fun awaitViewport(timeoutMillis: Long = VIEWPORT_WAIT_TIMEOUT_MILLIS): ReaderViewport?
 
     companion object {
-        const val VIEWPORT_WAIT_TIMEOUT_MILLIS = 2_000L
+        /** 与阅读页入场转场同量级；视口迟迟不就绪时不应把翻页/跨章链路挂住数秒。 */
+        const val VIEWPORT_WAIT_TIMEOUT_MILLIS = 400L
     }
 }
 

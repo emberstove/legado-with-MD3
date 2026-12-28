@@ -612,7 +612,10 @@ class ReadBookController(
      * 避免"刚进页面就滑动"时邻页尚未就绪、手势被拒或弹回。
      */
     fun onReaderEntranceStateChanged(settled: Boolean) {
-        val effectiveSettled = settled || readerInteractionStarted.value
+        // 闸门一旦放行就不再关回：predictive back 取消或转场状态机反复回调时，
+        // 若后续再报 settled=false，会把等待中的分页提交与状态发布重新挡住。
+        val effectiveSettled = settled || readerInteractionStarted.value ||
+            readerEntranceSettled.value
         readerEntranceSettled.value = effectiveSettled
         readerSessionViewModel.onEntranceStateChanged(effectiveSettled)
     }
@@ -3393,6 +3396,9 @@ class ReadBookController(
     }
 
     private fun keyPage(direction: PageDirection) {
+        // 音量键/鼠标滚轮/键盘翻页同样属于首次交互，必须立刻解除入场闸门，
+        // 否则刚进页面就按键翻页时分页提交仍可能等转场结束。
+        onReaderInteractionStarted()
         val composeDirection = when (direction) {
             PageDirection.PREV -> ReaderTurnDirection.PREVIOUS
             PageDirection.NEXT -> ReaderTurnDirection.NEXT

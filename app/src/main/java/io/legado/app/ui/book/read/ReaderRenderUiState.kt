@@ -29,7 +29,7 @@ class ReaderSessionViewModel : ViewModel() {
         pendingState = state.copy(
             pageWindow = pendingState.pageWindow,
             background = pendingState.background,
-            redrawRevision = _uiState.value.redrawRevision,
+            redrawRevision = maxOf(pendingState.redrawRevision, _uiState.value.redrawRevision),
         )
         if (entranceSettled) _uiState.value = pendingState
     }
@@ -54,7 +54,8 @@ class ReaderSessionViewModel : ViewModel() {
     }
 
     fun onEntranceStateChanged(settled: Boolean) {
-        entranceSettled = settled
-        if (settled) _uiState.value = pendingState
+        // 与控制器侧一致：放行是单向的，避免迟到的 false 回调让后续 submit 停发。
+        if (settled) entranceSettled = true
+        if (entranceSettled) _uiState.value = pendingState
     }
 }
