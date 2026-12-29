@@ -236,49 +236,17 @@ fun TocRouteScreen(
         initialPage = initialPage,
     )
     if (showConvertConfirm) {
-        AlertDialog(
-            onDismissRequest = { showConvertConfirm = false },
-            title = { Text(stringResource(R.string.convert_to_local_book_confirm_title)) },
-            text = { Text(stringResource(R.string.convert_to_local_book_confirm_message)) },
-            confirmButton = {
-                Button(onClick = {
-                    showConvertConfirm = false
-                    viewModel.onIntent(TocIntent.ConvertToLocalBook)
-                }) {
-                    Text(stringResource(R.string.convert_to_local_book))
-                }
+        ConvertToLocalBookConfirmDialog(
+            onConfirm = {
+                showConvertConfirm = false
+                viewModel.onIntent(TocIntent.ConvertToLocalBook)
             },
-            dismissButton = {
-                TextButton(onClick = { showConvertConfirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+            onDismiss = { showConvertConfirm = false },
         )
     }
     val conversion = state.conversionProgress
     if (conversion != null) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.convert_to_local_book)) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(
-                            R.string.convert_to_local_book_progress,
-                            conversion.first,
-                            conversion.second,
-                        )
-                    )
-                    LinearProgressIndicator(
-                        progress = { conversion.first.toFloat() / conversion.second.coerceAtLeast(1) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                    )
-                }
-            },
-            confirmButton = {},
-        )
+        ConvertToLocalBookProgressDialog(conversion.first, conversion.second)
     }
 }
 
@@ -1370,4 +1338,54 @@ private fun StatusIcon(
             }
         }
     }
+}
+
+/** 「转为本地书」的二次确认弹窗，供详情页、目录页、阅读页目录面板共用。 */
+@Composable
+fun ConvertToLocalBookConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.convert_to_local_book_confirm_title)) },
+        text = { Text(stringResource(R.string.convert_to_local_book_confirm_message)) },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(R.string.convert_to_local_book))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+/** 「转为本地书」的进度弹窗，转换期间不可取消，避免半成品入库。 */
+@Composable
+fun ConvertToLocalBookProgressDialog(completed: Int, total: Int) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.convert_to_local_book)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(
+                        R.string.convert_to_local_book_progress,
+                        completed,
+                        total,
+                    )
+                )
+                LinearProgressIndicator(
+                    progress = { completed.toFloat() / total.coerceAtLeast(1) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                )
+            }
+        },
+        confirmButton = {},
+    )
 }

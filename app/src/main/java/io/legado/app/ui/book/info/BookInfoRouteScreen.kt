@@ -66,6 +66,7 @@ fun BookInfoRouteScreen(
     onOpenBookSourceEdit: (String) -> Unit,
     onOpenSourceLogin: (String) -> Unit,
     onOpenToc: (String) -> Unit,
+    onConvertedToLocal: (String) -> Unit = {},
     onOpenInfoEdit: (String) -> Unit,
     onOpenReader: (bookUrl: String, inBookshelf: Boolean, chapterChanged: Boolean) -> Unit = { _, _, _ -> },
     onOpenRecoveredChapter: (RecoveryReaderRequest) -> Unit = {},
@@ -138,6 +139,7 @@ fun BookInfoRouteScreen(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is BookInfoEffect.ShowMessage -> context.toastOnUi(effect.message)
+                is BookInfoEffect.ConvertedToLocal -> onConvertedToLocal(effect.newBookUrl)
                 is BookInfoEffect.Finish -> {
                     onFinish(effect.resultCode, effect.afterTransition)
                 }

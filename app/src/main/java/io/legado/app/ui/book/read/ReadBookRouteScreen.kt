@@ -162,6 +162,8 @@ fun ReadBookRouteScreen(
     onOpenSearch: (word: String?, bookUrl: String, autoFocus: Boolean) -> Unit = { _, _, _ -> },
     onOpenBookInfo: (name: String, author: String, bookUrl: String) -> Unit,
     onOpenToc: (bookUrl: String, initialPage: Int) -> Unit,
+    /** 在线书转为本地书成功后，由宿主关闭阅读页并打开新书目录。 */
+    onConvertedToLocal: (String) -> Unit = {},
     /** 「本地目录规则」：菜单入口打开规则预览页；应用结果由宿主的书页结果通道回灌。 */
     onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit = { _, _ -> },
     onOpenReplaceRule: (bookUrl: String?, editor: ReplaceEditRoute?) -> Unit,
@@ -918,6 +920,7 @@ fun ReadBookRouteScreen(
                                                 )
                                             }
                                         },
+                                        onConvertedToLocal = onConvertedToLocal,
                                         onDismissRequest = dismissSheet,
                                         onChapterClick = { index, chapterPos ->
                                             dismissSheet()

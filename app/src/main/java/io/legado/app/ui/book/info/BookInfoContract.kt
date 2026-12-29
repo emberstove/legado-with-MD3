@@ -42,6 +42,7 @@ data class BookInfoUiState(
     val recentEvents: ImmutableList<BookInfoEventUi> = persistentListOf(),
     val isTocLoading: Boolean = false,
     val isBusy: Boolean = false,
+    val conversionProgress: Pair<Int, Int>? = null,
     val deleteAlertEnabled: Boolean = true,
     val deleteOriginal: Boolean = false,
     val showAppLogSheet: Boolean = false,
@@ -203,6 +204,7 @@ sealed interface BookInfoIntent {
     data class BookNameClick(val longClick: Boolean) : BookInfoIntent
     data object OriginClick : BookInfoIntent
     data object ReadClick : BookInfoIntent
+    data object ConvertToLocalBook : BookInfoIntent
     data object ShelfClick : BookInfoIntent
     data object TocClick : BookInfoIntent
     data object CoverClick : BookInfoIntent
@@ -293,6 +295,7 @@ sealed interface BookInfoIntent {
 
 sealed interface BookInfoEffect {
     data class ShowMessage(val message: String) : BookInfoEffect
+    data class ConvertedToLocal(val newBookUrl: String) : BookInfoEffect
 
     /** 交给宿主弹出系统生物验证框（需要 FragmentActivity） */
     data object RequestBiometricUnlock : BookInfoEffect

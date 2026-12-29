@@ -40,8 +40,10 @@ private const val CONVERT_CHAPTER_TIMEOUT_MS = 120_000L
  * 按当前目录顺序抓齐正文（优先读缓存，缺的联网抓并写缓存）→ 写出带章节标题的 TXT →
  * 作为新本地书入库 → 仅在上述全部成功且本地目录非空后，删除原在线书。
  *
- * 导出参数使用 [BookExportSettingsGateway] 的字符集/文件名/替换规则设置，但强制写章节标题、
- * 不上传 WebDAV、不触碰任何用户文件；临时 TXT 位于应用私有目录，入库成功后立即删除。
+ * 导出参数使用 [BookExportSettingsGateway] 的字符集/替换规则设置，但强制写章节标题、
+ * 不上传 WebDAV、不触碰任何用户文件；生成的 TXT 位于应用私有持久目录，直接作为新本地书的
+ * 正式文件保留（importNewExport 不复制文件，成功后删除会导致新书「文件不存在」），
+ * 仅在失败或取消时清理这份半成品。
  */
 class ConvertOnlineBookToLocalUseCase(
     private val bookRepository: BookRepository,
@@ -58,7 +60,8 @@ class ConvertOnlineBookToLocalUseCase(
         onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
     ): Result<Book> = mutex.withLock {
         withContext(Dispatchers.IO) {
-            var tempFile: File? = null
+            var generatedFile: File? = null
+            var committed = false
             try {
                 val book = bookRepository.getBook(bookUrl)
                     ?: throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_missing))
@@ -82,12 +85,12 @@ class ConvertOnlineBookToLocalUseCase(
                 val safeName = "${book.name}_${book.author}_${System.currentTimeMillis()}"
                     .replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_")
                     .take(120)
-                tempFile = File(dir, "$safeName.txt")
+                generatedFile = File(dir, "$safeName.txt")
 
                 // 与一键缓存共用并发上限与单章超时策略：并发抓正文、按目录顺序写盘。
                 val concurrency = downloadCacheSettingsGateway.currentSettings
                     .cacheBookThreadCount.coerceIn(1, CacheBook.maxDownloadConcurrency)
-                tempFile.bufferedWriter(charset).use { bw ->
+                generatedFile.bufferedWriter(charset).use { bw ->
                     flow {
                         chapters.forEach { emit(it) }
                     }.mapAsync(concurrency) { chapter ->
@@ -131,7 +134,7 @@ class ConvertOnlineBookToLocalUseCase(
                         onProgress(index + 1, chapters.size)
                     }
                 }
-                val generated = tempFile
+                val generated = generatedFile
                 if (generated.length() == 0L) {
                     throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_no_content))
                 }
@@ -153,8 +156,7 @@ class ConvertOnlineBookToLocalUseCase(
                 // 与原书在书架里手动删除走同一条链路，避免遗漏书源回调与关联章节。
                 BookHelp.clearCache(book)
                 deleteBooksUseCase.execute(setOf(bookUrl), deleteOriginal = false)
-                generated.delete()
-                tempFile = null
+                committed = true
                 Result.success(imported)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -162,7 +164,7 @@ class ConvertOnlineBookToLocalUseCase(
                 AppLog.put("在线书转为本地书失败:$bookUrl", e)
                 Result.failure(e)
             } finally {
-                tempFile?.delete()
+                if (!committed) generatedFile?.delete()
             }
         }
     }

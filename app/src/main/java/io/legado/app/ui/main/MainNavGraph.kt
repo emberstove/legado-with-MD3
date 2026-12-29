@@ -1050,6 +1050,10 @@ fun MainActivity.mainEntryProvider(
                 } ?: false,
                 onEffectsReady = { effectsReady.complete(Unit) },
                 onOpenToc = { bookUrl, page -> onNavigateToRoute(MainRouteToc(bookUrl, page)) },
+                onConvertedToLocal = { newBookUrl ->
+                    closeBookPage(backStack, route, BookPageResult.BookDeleted)
+                    onNavigateToRoute(MainRouteToc(newBookUrl))
+                },
                 onOpenTocRulePreview = { bookUrl, tocRegex ->
                     onNavigateToRoute(
                         MainRouteTxtTocRulePreview(bookUrl = bookUrl, currentTocRegex = tocRegex)
@@ -1539,6 +1543,10 @@ fun MainActivity.mainEntryProvider(
             coverPath = route.coverPath,
             viewModel = bookInfoViewModel,
             onOpenToc = { onNavigateToRoute(MainRouteToc(it)) },
+            onConvertedToLocal = { newBookUrl ->
+                closeBookPage(backStack, route, BookPageResult.BookDeleted)
+                onNavigateToRoute(MainRouteToc(newBookUrl))
+            },
             onOpenInfoEdit = { onNavigateToRoute(MainRouteBookInfoEdit(it)) },
             onBack = {
                 MainNavigator.navigateBack(

@@ -54,10 +54,13 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
+import io.legado.app.ui.book.toc.ConvertToLocalBookConfirmDialog
+import io.legado.app.ui.book.toc.ConvertToLocalBookProgressDialog
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.outlined.Book
@@ -232,6 +235,7 @@ fun BookInfoScreen(
     ) {
         mutableStateOf(initiallyUsesDefaultCover)
     }
+    var showConvertConfirm by remember { mutableStateOf(false) }
     val uiConfig = LocalAppUiConfiguration.current
     val isEInkTheme = uiConfig.isEInkTheme
     val backdropStyle = state.book?.let {
@@ -267,6 +271,7 @@ fun BookInfoScreen(
             backdropStyle = backdropStyle,
             usesDefaultCover = usesDefaultCover,
             isEInkTheme = isEInkTheme,
+            onConvertToLocal = { showConvertConfirm = true },
             onOpenExplore = onOpenExplore,
             onNetworkCoverLoadError = { failedCoverPath ->
                 if (failedCoverPath == state.book?.coverPath) {
@@ -296,6 +301,20 @@ fun BookInfoScreen(
             onDismiss = { onIntent(BookInfoIntent.DismissPrivatePassword) },
         )
     }
+
+    if (showConvertConfirm) {
+        ConvertToLocalBookConfirmDialog(
+            onConfirm = {
+                showConvertConfirm = false
+                onIntent(BookInfoIntent.ConvertToLocalBook)
+            },
+            onDismiss = { showConvertConfirm = false },
+        )
+    }
+    val conversion = state.conversionProgress
+    if (conversion != null) {
+        ConvertToLocalBookProgressDialog(conversion.first, conversion.second)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class,
@@ -313,6 +332,7 @@ private fun BookInfoScreenContent(
     backdropStyle: BookInfoBackdropStyle?,
     usesDefaultCover: Boolean,
     isEInkTheme: Boolean,
+    onConvertToLocal: () -> Unit,
     onNetworkCoverLoadError: (String?) -> Unit,
     onOpenExplore: (title: String, url: String) -> Unit,
 ) {
@@ -353,6 +373,7 @@ private fun BookInfoScreenContent(
             BookInfoTransparentTopAppBar(
                 state = state,
                 onMenuAction = { onIntent(BookInfoIntent.MenuAction(it)) },
+                onConvertToLocal = onConvertToLocal,
                 onBackPressed = onBack,
                 scrollBehavior = scrollBehavior,
             )
@@ -813,6 +834,7 @@ private fun BookInfoLockedContent(
 private fun BookInfoTransparentTopAppBar(
     state: BookInfoUiState,
     onMenuAction: (BookInfoMenuAction) -> Unit,
+    onConvertToLocal: () -> Unit,
     onBackPressed: () -> Unit,
     scrollBehavior: GlassTopAppBarScrollBehavior,
 ) {
@@ -837,7 +859,11 @@ private fun BookInfoTransparentTopAppBar(
         val miuixBehavior = (scrollBehavior as? MiuixGlassScrollBehavior)?.miuixBehavior
         val navigationIcon: @Composable () -> Unit = { TopBarNavigationButton(onClick = onBackPressed) }
         val actions: @Composable RowScope.() -> Unit = {
-            BookInfoTopBarActions(state = state, onMenuAction = onMenuAction)
+            BookInfoTopBarActions(
+                state = state,
+                onMenuAction = onMenuAction,
+                onConvertToLocal = onConvertToLocal,
+            )
         }
         MiuixNativeTopBar(
             title = "",
@@ -876,6 +902,7 @@ private fun BookInfoTransparentTopAppBar(
                         BookInfoTopBarActions(
                             state = state,
                             onMenuAction = onMenuAction,
+                            onConvertToLocal = onConvertToLocal,
                         )
                     }
                 }
@@ -965,6 +992,7 @@ private const val MENU_PREFIX = "book_"
 private fun BookInfoTopBarActions(
     state: BookInfoUiState,
     onMenuAction: (BookInfoMenuAction) -> Unit,
+    onConvertToLocal: () -> Unit,
 ) {
     // 未验证时只留返回：编辑/分享/更多都会导出真实书信息
     if (state.privateLocked) return
@@ -973,6 +1001,13 @@ private fun BookInfoTopBarActions(
             onClick = { onMenuAction(BookInfoMenuAction.Edit) },
             imageVector = Icons.Default.Edit,
             contentDescription = stringResource(R.string.edit)
+        )
+    }
+    if (state.book?.isLocal == false && state.conversionProgress == null) {
+        TopBarActionButton(
+            onClick = onConvertToLocal,
+            imageVector = Icons.Default.DownloadForOffline,
+            contentDescription = stringResource(R.string.convert_to_local_book),
         )
     }
     TopBarActionButton(

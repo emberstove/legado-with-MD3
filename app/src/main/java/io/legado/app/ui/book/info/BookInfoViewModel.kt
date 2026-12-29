@@ -44,6 +44,7 @@ import io.legado.app.domain.model.settings.PrivateAccessSettings
 import io.legado.app.domain.model.settings.ThemeSettings
 import io.legado.app.domain.usecase.BookTocUnavailableException
 import io.legado.app.domain.usecase.ChangeBookSourceUseCase
+import io.legado.app.domain.usecase.ConvertOnlineBookToLocalUseCase
 import io.legado.app.domain.usecase.ChangeSourceMigrationOptions
 import io.legado.app.domain.usecase.ClearBookCacheUseCase
 import io.legado.app.domain.usecase.FindBookshelfConflictUseCase
@@ -125,6 +126,7 @@ class BookInfoViewModel(
     private val otherSettingsGateway: OtherSettingsGateway,
     private val privateAccessGateway: PrivateAccessGateway,
     private val privateContentGateway: PrivateContentGateway,
+    private val convertOnlineBookToLocalUseCase: ConvertOnlineBookToLocalUseCase,
 ) : BaseViewModel(application) {
 
     val allGroups = bookGroupRepository.flowSelect().map { it.toImmutableList() }
@@ -427,6 +429,7 @@ class BookInfoViewModel(
             }
 
             BookInfoIntent.ReadClick -> onReadClick()
+            BookInfoIntent.ConvertToLocalBook -> convertToLocalBook()
             BookInfoIntent.ShelfClick -> onShelfClick()
             BookInfoIntent.TocClick -> onTocClick()
             BookInfoIntent.CoverClick -> setSheet(BookInfoSheet.CoverPicker)
@@ -1402,6 +1405,33 @@ class BookInfoViewModel(
             setSheet(BookInfoSheet.WebFiles(openAfterImport = true))
         } else {
             readBook(book)
+        }
+    }
+
+    private fun convertToLocalBook() = viewModelScope.launch {
+        val bookUrl = currentBook?.bookUrl ?: return@launch
+        if (_screenState.value.conversionProgress != null) return@launch
+        _screenState.update { it.copy(conversionProgress = 0 to 1) }
+        try {
+            convertOnlineBookToLocalUseCase.convert(bookUrl) { completed, total ->
+                _screenState.update { it.copy(conversionProgress = completed to total) }
+            }.onSuccess { imported ->
+                _effects.tryEmit(
+                    BookInfoEffect.ShowMessage(context.getString(R.string.convert_to_local_book_success))
+                )
+                _effects.tryEmit(BookInfoEffect.ConvertedToLocal(imported.bookUrl))
+            }.onFailure { error ->
+                _effects.tryEmit(
+                    BookInfoEffect.ShowMessage(
+                        context.getString(
+                            R.string.convert_to_local_book_failed,
+                            error.localizedMessage ?: "Error",
+                        )
+                    )
+                )
+            }
+        } finally {
+            _screenState.update { it.copy(conversionProgress = null) }
         }
     }
 

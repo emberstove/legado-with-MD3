@@ -85,6 +85,8 @@ import io.legado.app.help.book.isLocalTxt
 import io.legado.app.ui.book.read.ReadMenuSourceDropdown
 import io.legado.app.ui.book.toc.DownloadState
 import io.legado.app.ui.book.toc.TocBookmarkItemUi
+import io.legado.app.ui.book.toc.ConvertToLocalBookConfirmDialog
+import io.legado.app.ui.book.toc.ConvertToLocalBookProgressDialog
 import io.legado.app.ui.book.toc.TocEffect
 import io.legado.app.ui.book.toc.TocIntent
 import io.legado.app.ui.book.toc.TocItemUi
@@ -155,6 +157,8 @@ fun ReaderBookSheetRoute(
      * 回灌阅读页，规则保存后本面板会随 `bookRepository.flowBook` 自动刷新。
      */
     onEditLocalTocRule: (String?) -> Unit = {},
+    /** 在线书转为本地书成功后，由宿主关闭阅读页并打开新书目录。 */
+    onConvertedToLocal: (String) -> Unit = {},
     /** 宿主内存中的 Book：与顶栏更多菜单同源，不依赖 books 表查询是否命中。 */
     book: Book? = null,
     viewModel: TocViewModel = koinViewModel(key = "reader-book-sheet-$bookUrl"),
@@ -180,7 +184,7 @@ fun ReaderBookSheetRoute(
             when (effect) {
                 is TocEffect.ShowMessage ->
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
-                is TocEffect.ConvertedToLocal -> Unit
+                is TocEffect.ConvertedToLocal -> onConvertedToLocal(effect.newBookUrl)
             }
         }
     }
@@ -692,6 +696,7 @@ private fun ReaderBookTocPage(
     val focusRequester = remember { FocusRequester() }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var fabExpanded by rememberSaveable { mutableStateOf(false) }
+    var showConvertConfirm by rememberSaveable { mutableStateOf(false) }
     val selected = action.selectedIds.isNotEmpty()
     val selectAllText = stringResource(R.string.select_all)
     val loadingText = stringResource(R.string.loading)
@@ -788,6 +793,14 @@ private fun ReaderBookTocPage(
                 contentDescription = stringResource(R.string.reverse_toc),
                 onClick = { onIntent(TocIntent.ReverseToc) },
             )
+            if (state.book?.isLocal == false && state.conversionProgress == null) {
+                CompactToolIconBox(
+                    selected = false,
+                    icon = Icons.Default.DownloadForOffline,
+                    contentDescription = stringResource(R.string.convert_to_local_book),
+                    onClick = { showConvertConfirm = true },
+                )
+            }
             Box {
                 CompactToolIconBox(
                     selected = menuExpanded,
@@ -838,6 +851,19 @@ private fun ReaderBookTocPage(
                     .offset(x = 8.dp, y = 8.dp),
             )
         }
+    }
+    if (showConvertConfirm) {
+        ConvertToLocalBookConfirmDialog(
+            onConfirm = {
+                showConvertConfirm = false
+                onIntent(TocIntent.ConvertToLocalBook)
+            },
+            onDismiss = { showConvertConfirm = false },
+        )
+    }
+    val conversion = state.conversionProgress
+    if (conversion != null) {
+        ConvertToLocalBookProgressDialog(conversion.first, conversion.second)
     }
 }
 
