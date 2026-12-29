@@ -1274,49 +1274,53 @@ class BookInfoViewModel(
         execute {
             var coverPrompt: String? = null
             if (book.coverUrl.isNullOrBlank() && book.customCoverUrl.isNullOrBlank()) {
-                when (val result = BookCover.searchCover(book)) {
-                    is BookCover.CoverSearchResult.Found -> {
-                        book.customCoverUrl = result.coverUrl
-                        if (result.fuzzy) {
-                            val top = result.candidates.firstOrNull()
-                            AppLog.put(
-                                "默认封面源模糊匹配：${book.name} → ${top?.name ?: result.coverUrl}" +
-                                    "（相似度 ${(result.score * 100).toInt()}%）"
-                            )
-                        }
-                        if (inBookshelf) {
-                            saveBook(book)
-                        }
-                    }
-                    BookCover.CoverSearchResult.Disabled -> Unit
-                    BookCover.CoverSearchResult.NotFound ->
-                        AppLog.put("默认封面源未找到匹配封面：${book.name}")
-                    is BookCover.CoverSearchResult.Ambiguous -> {
-                        val names = result.candidates.take(3).joinToString("、") { candidate ->
-                            if (candidate.author.isNotBlank()) {
-                                "${candidate.name}（${candidate.author}）"
-                            } else {
-                                candidate.name
+                val result = BookCover.searchCover(book)
+                // 搜索期间书源信息可能已补上封面，或用户已手动换封面，此时不再覆盖也不提示
+                if (book.coverUrl.isNullOrBlank() && book.customCoverUrl.isNullOrBlank()) {
+                    when (result) {
+                        is BookCover.CoverSearchResult.Found -> {
+                            book.customCoverUrl = result.coverUrl
+                            if (result.fuzzy) {
+                                val top = result.candidates.firstOrNull()
+                                AppLog.put(
+                                    "默认封面源模糊匹配：${book.name} → ${top?.name ?: result.coverUrl}" +
+                                        "（相似度 ${(result.score * 100).toInt()}%）"
+                                )
+                            }
+                            if (inBookshelf) {
+                                saveBook(book)
                             }
                         }
-                        AppLog.put("默认封面源匹配到多个相近结果，未自动采用：$names")
-                        coverPrompt = context.getString(R.string.cover_match_ambiguous, names)
-                    }
-                    is BookCover.CoverSearchResult.Invalid -> {
-                        val detail = coverRuleInvalidDetail(result.validation)
-                        AppLog.put("默认封面源无效：$detail")
-                        coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
-                    }
-                    is BookCover.CoverSearchResult.InvalidSource -> {
-                        AppLog.put("默认封面源无效：${result.reason}")
-                        coverPrompt = context.getString(
-                            R.string.default_cover_source_invalid,
-                            result.reason
-                        )
-                    }
-                    is BookCover.CoverSearchResult.Failed -> {
-                        AppLog.put("默认封面源加载失败：${result.reason}")
-                        coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)
+                        BookCover.CoverSearchResult.Disabled -> Unit
+                        BookCover.CoverSearchResult.NotFound ->
+                            AppLog.put("默认封面源未找到匹配封面：${book.name}")
+                        is BookCover.CoverSearchResult.Ambiguous -> {
+                            val names = result.candidates.take(3).joinToString("、") { candidate ->
+                                if (candidate.author.isNotBlank()) {
+                                    "${candidate.name}（${candidate.author}）"
+                                } else {
+                                    candidate.name
+                                }
+                            }
+                            AppLog.put("默认封面源匹配到多个相近结果，未自动采用：$names")
+                            coverPrompt = context.getString(R.string.cover_match_ambiguous, names)
+                        }
+                        is BookCover.CoverSearchResult.Invalid -> {
+                            val detail = coverRuleInvalidDetail(result.validation)
+                            AppLog.put("默认封面源无效：$detail")
+                            coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
+                        }
+                        is BookCover.CoverSearchResult.InvalidSource -> {
+                            AppLog.put("默认封面源无效：${result.reason}")
+                            coverPrompt = context.getString(
+                                R.string.default_cover_source_invalid,
+                                result.reason
+                            )
+                        }
+                        is BookCover.CoverSearchResult.Failed -> {
+                            AppLog.put("默认封面源加载失败：${result.reason}")
+                            coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)
+                        }
                     }
                 }
             }

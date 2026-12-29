@@ -70,6 +70,7 @@ fun CoverSourceConfigSheet(
             }
             val isRule = state.mode == BookCover.DefaultCoverSource.MODE_RULE
             val isPreset = state.mode == BookCover.DefaultCoverSource.MODE_PRESET
+            val presetMissing = isPreset && state.selectedUrl.isEmpty()
             val selectedMissing = state.mode == BookCover.DefaultCoverSource.MODE_SOURCE &&
                 state.selectedUrl.isNotEmpty() &&
                 state.sources.none { it.url == state.selectedUrl }
@@ -81,13 +82,16 @@ fun CoverSourceConfigSheet(
             )
             if (isPreset || selectedMissing) {
                 SourceOptionItem(
-                    name = if (isPreset) {
-                        stringResource(
+                    name = when {
+                        presetMissing -> stringResource(
+                            R.string.default_cover_source_missing,
+                            BookCover.presetDefaultCoverSourceName
+                        )
+                        isPreset -> stringResource(
                             R.string.default_cover_source_preset,
                             BookCover.presetDefaultCoverSourceName
                         )
-                    } else {
-                        stringResource(
+                        else -> stringResource(
                             R.string.default_cover_source_missing,
                             state.selectedName.ifBlank { state.selectedUrl }
                         )

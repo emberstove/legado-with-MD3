@@ -43,6 +43,12 @@ class CoverConfigViewModel(
     /** 串行化封面匹配配置的读写，避免快速切换时旧快照覆盖新值。 */
     private val matchConfigMutex = Mutex()
 
+    /** 本次页面生命周期内是否已修改过匹配配置；修改后不再用存储值回写 UI，避免并发回读把未落盘的改动回退。 */
+    private var matchConfigEdited = false
+
+    /** 串行化默认封面源配置的读写，避免刷新与保存交错导致界面回退到旧值。 */
+    private val defaultCoverSourceMutex = Mutex()
+
     init {
         viewModelScope.launch {
             combine(
@@ -114,12 +120,14 @@ class CoverConfigViewModel(
                 _uiState.update { it.copy(activeSheet = intent.sheet) }
                 when (intent.sheet) {
                     CoverConfigSheet.Rule -> loadRule()
-                    CoverConfigSheet.Source -> viewModelScope.launch(Dispatchers.IO) {
-                        refreshDefaultCoverSource()
+                    CoverConfigSheet.Source -> {
                         _uiState.update {
                             it.copy(
                                 defaultCoverSource = it.defaultCoverSource.copy(query = "")
                             )
+                        }
+                        viewModelScope.launch(Dispatchers.IO) {
+                            refreshDefaultCoverSource()
                         }
                     }
                     CoverConfigSheet.Match -> viewModelScope.launch(Dispatchers.IO) {
@@ -160,12 +168,14 @@ class CoverConfigViewModel(
             CoverConfigIntent.RestorePresetCoverSource ->
                 saveDefaultCoverSource(null, preset = true)
             is CoverConfigIntent.SetMatchEnabled -> {
+                matchConfigEdited = true
                 _uiState.update {
                     it.copy(match = it.match.copy(enabled = intent.value))
                 }
                 persistMatchConfig()
             }
             is CoverConfigIntent.SetMatchThreshold -> {
+                matchConfigEdited = true
                 _uiState.update {
                     it.copy(
                         match = it.match.copy(
@@ -175,6 +185,7 @@ class CoverConfigViewModel(
                 }
             }
             is CoverConfigIntent.SetMatchConflictStrategy -> {
+                matchConfigEdited = true
                 val strategyKey = CoverSourceMatcher.ConflictStrategy.fromKey(intent.key).key
                 _uiState.update {
                     it.copy(match = it.match.copy(conflictStrategy = strategyKey))
@@ -186,7 +197,9 @@ class CoverConfigViewModel(
     }
 
     private suspend fun refreshMatchConfig() {
-        val config = matchConfigMutex.withLock { BookCover.getCoverMatchConfig() }
+        val config = matchConfigMutex.withLock {
+            if (matchConfigEdited) null else BookCover.getCoverMatchConfig()
+        } ?: return
         _uiState.update {
             it.copy(
                 match = CoverMatchUiState(
@@ -214,22 +227,35 @@ class CoverConfigViewModel(
     }
 
     private suspend fun refreshDefaultCoverSource() {
+        defaultCoverSourceMutex.withLock { refreshDefaultCoverSourceLocked() }
+    }
+
+    private suspend fun refreshDefaultCoverSourceLocked() {
         val config = BookCover.getDefaultCoverSource()
         val presetSource = if (config.mode == BookCover.DefaultCoverSource.MODE_PRESET) {
             bookSearchGateway.getBookSourceByName(BookCover.presetDefaultCoverSourceName)
         } else {
             null
         }
+        val presetAvailable = presetSource != null && presetSource.enabled
         val label = when (config.mode) {
             BookCover.DefaultCoverSource.MODE_RULE ->
                 appCtx.getString(R.string.default_cover_source_use_rule)
             BookCover.DefaultCoverSource.MODE_SOURCE ->
                 config.sourceName.ifBlank { config.sourceUrl }
-            else -> BookCover.presetDefaultCoverSourceName
+            else -> if (presetAvailable) {
+                BookCover.presetDefaultCoverSourceName
+            } else {
+                appCtx.getString(
+                    R.string.default_cover_source_missing,
+                    BookCover.presetDefaultCoverSourceName
+                )
+            }
         }
         val selectedUrl = when (config.mode) {
             BookCover.DefaultCoverSource.MODE_SOURCE -> config.sourceUrl
-            BookCover.DefaultCoverSource.MODE_PRESET -> presetSource?.bookSourceUrl ?: ""
+            BookCover.DefaultCoverSource.MODE_PRESET ->
+                if (presetAvailable) presetSource?.bookSourceUrl.orEmpty() else ""
             else -> ""
         }
         val selectedName = when (config.mode) {
@@ -251,23 +277,25 @@ class CoverConfigViewModel(
 
     private fun saveDefaultCoverSource(url: String?, preset: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            val config = when {
-                preset -> BookCover.DefaultCoverSource()
-                url == null -> BookCover.DefaultCoverSource(
-                    mode = BookCover.DefaultCoverSource.MODE_RULE
-                )
-                else -> {
-                    val name = _uiState.value.defaultCoverSource.sources
-                        .firstOrNull { it.url == url }?.name ?: url
-                    BookCover.DefaultCoverSource(
-                        mode = BookCover.DefaultCoverSource.MODE_SOURCE,
-                        sourceUrl = url,
-                        sourceName = name,
+            defaultCoverSourceMutex.withLock {
+                val config = when {
+                    preset -> BookCover.DefaultCoverSource()
+                    url == null -> BookCover.DefaultCoverSource(
+                        mode = BookCover.DefaultCoverSource.MODE_RULE
                     )
+                    else -> {
+                        val name = _uiState.value.defaultCoverSource.sources
+                            .firstOrNull { it.url == url }?.name ?: url
+                        BookCover.DefaultCoverSource(
+                            mode = BookCover.DefaultCoverSource.MODE_SOURCE,
+                            sourceUrl = url,
+                            sourceName = name,
+                        )
+                    }
                 }
+                BookCover.saveDefaultCoverSource(config)
+                refreshDefaultCoverSourceLocked()
             }
-            BookCover.saveDefaultCoverSource(config)
-            refreshDefaultCoverSource()
             _uiState.update { it.copy(activeSheet = null) }
         }
     }
