@@ -1,5 +1,6 @@
 package io.legado.app.ui.widget.components.rules
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -73,9 +74,15 @@ fun <T> RuleListScaffold(
         }
     },
     snackbarHostState: SnackbarHostState,
+    /** 书源管理页按需开启：多选删除确认弹窗打开时，返回键先关弹窗而不是退出整页。 */
+    handleDeleteConfirmBack: Boolean = false,
     content: @Composable (PaddingValues) -> Unit
 ) {
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = handleDeleteConfirmBack && showDeleteConfirmDialog) {
+        showDeleteConfirmDialog = false
+    }
 
     AppAlertDialog(
         show = showDeleteConfirmDialog,

@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.source.manage
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -243,6 +246,35 @@ fun BookSourceScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             uri?.let { onIntent(BookSourceIntent.Export(it, pendingExportIds)) }
         }
+    // 返回键/侧滑逐层回退：先关当前最上层弹窗，再退搜索、清多选，最后才退出书源管理页。
+    // 顶部左上角返回按钮复用同一逻辑，避免手势和按钮行为不一致。
+    val hasImportDialog = state.importState != BaseImportUiState.Idle
+    val canStepBack = checkSheet != null || deleteIds != null || addGroup ||
+        removeGroup || groupManage || showGroupFilterSheet || showOnlineImport ||
+        showExportSheet || showCustomGroup || hasImportDialog ||
+        state.interaction.isSearchMode || selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            checkSheet == CheckSheet.Settings -> checkSheet = CheckSheet.Run
+            deleteIds != null -> deleteIds = null
+            addGroup -> addGroup = false
+            removeGroup -> removeGroup = false
+            groupManage -> groupManage = false
+            showGroupFilterSheet -> showGroupFilterSheet = false
+            showOnlineImport -> showOnlineImport = false
+            showExportSheet -> showExportSheet = false
+            showCustomGroup -> showCustomGroup = false
+            checkSheet == CheckSheet.Run -> checkSheet = null
+            hasImportDialog -> {
+                onIntent(BookSourceIntent.CancelImport)
+                onImportDismissed()
+            }
+            state.interaction.isSearchMode -> onIntent(BookSourceIntent.SetSearchMode(false))
+            selectedIds.isNotEmpty() -> onIntent(BookSourceIntent.SetSelection(emptySet()))
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
     FilePickerSheet(
         show = showExportSheet,
         onDismissRequest = { showExportSheet = false },
@@ -438,7 +470,8 @@ fun BookSourceScreen(
         title = stringResource(R.string.book_source),
         subtitle = state.groupFilterName ?: stringResource(R.string.all),
         state = state,
-        onBackClick = onBackClick,
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { onIntent(BookSourceIntent.SetSearchMode(it)) },
         onSearchQueryChange = { onIntent(BookSourceIntent.SetSearchQuery(it)) },
         searchPlaceholder = stringResource(R.string.search_book_source),
@@ -460,7 +493,7 @@ fun BookSourceScreen(
                     checkSheet = CheckSheet.Run
                     onIntent(BookSourceIntent.SetSelection(allIds))
                 },
-                imageVector = AppIcons.Check,
+                imageVector = Icons.Default.NetworkCheck,
                 contentDescription = stringResource(R.string.check_book_source),
             )
             TopBarActionButton(
