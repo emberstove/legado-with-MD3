@@ -49,6 +49,16 @@ object ConvertToLocalLocationStore {
         _dirUri.value = null
     }
 
+    /** 从备份 config.xml 恢复地址；不尝试取授权（备份不携带 SAF 权限），由界面提示重选。 */
+    fun restoreFromBackup(value: String?) {
+        val uri = value?.takeIf { it.startsWith("content://") }
+        prefs.edit().apply {
+            if (uri == null) remove(KEY_DIR_URI) else putString(KEY_DIR_URI, uri)
+        }.apply()
+        runCatching { ACache.get().remove(LEGACY_CACHE_KEY) }
+        _dirUri.value = uri
+    }
+
     fun displayName(uriString: String?): String? {
         if (uriString.isNullOrBlank()) return null
         return runCatching {

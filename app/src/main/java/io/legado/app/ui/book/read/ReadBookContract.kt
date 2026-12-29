@@ -493,6 +493,7 @@ data class ReplaceRuleItemUi(
 data class ReadMenuConfig(
     val titleBarIconPosition: Int = 3,
     val showTitleBarIcons: Boolean = false,
+    val titleBarIconTransparency: Int = 30,
     val readMenuFloatingBottomBar: Boolean = true,
     val readMenuBottomCornerRadius: Int = 32,
     val readMenuIconItemsPerRow: Int = 5,
@@ -1977,6 +1978,9 @@ sealed interface ConfigUpdate {
         override val actions = emptySet<ConfigUpdateAction>()
     }
     data class ShowTitleBarIcons(val value: Boolean) : ConfigUpdate {
+        override val actions = emptySet<ConfigUpdateAction>()
+    }
+    data class TitleBarIconTransparency(val value: Int) : ConfigUpdate {
         override val actions = emptySet<ConfigUpdateAction>()
     }
 

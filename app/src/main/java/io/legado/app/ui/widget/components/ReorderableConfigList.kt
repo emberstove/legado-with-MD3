@@ -113,7 +113,7 @@ fun ReorderableConfigList(
                                         add(to, removeAt(from))
                                     }
                                 }
-                                .draggableHandle(),
+                                .longPressDraggableHandle(),
                         )
                     }
                 }

@@ -10,6 +10,7 @@ import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.data.appDb
 import io.legado.app.domain.gateway.BackupSettingsGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
+import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.DirectLinkUpload
@@ -269,6 +270,10 @@ object Backup {
         val configMap = AppConfigStore.preferences.asMap()
             .mapKeys { it.key.name }
             .toMutableMap()
+        // 「转为本地书保存位置」存在独立 SharedPreferences，合并进 config.xml 随备份导出；
+        // 始终写出键（空串表示应用内默认），以便恢复时完整还原当时的选择。
+        configMap[PreferKey.convertToLocalBookTreeUri] =
+            ConvertToLocalLocationStore.dirUri.value.orEmpty()
         if (PreferKey.bookshelfSelectedGroupId !in configMap) {
             (configMap[PreferKey.saveTabPosition] as? Long)?.let {
                 configMap[PreferKey.bookshelfSelectedGroupId] = it

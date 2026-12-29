@@ -529,6 +529,22 @@ private fun GlobalMenuTab(
                         )
                     },
                 )
+                TinySliderSettingItem(
+                    title = stringResource(R.string.title_bar_icon_transparency),
+                    description = stringResource(R.string.title_bar_icon_transparency_summary),
+                    value = preferences.titleBarIconTransparency.toFloat(),
+                    valueRange = 0f..80f,
+                    steps = 15,
+                    stepSize = 5f,
+                    valueFormat = { "${it.toInt()}%" },
+                    onValueChange = {
+                        onIntent(
+                            ReadBookIntent.UpdateConfig(
+                                ConfigUpdate.TitleBarIconTransparency(it.toInt())
+                            )
+                        )
+                    },
+                )
                 TinySwitchSettingItem(
                     title = stringResource(R.string.read_menu_bar_liquid_glass_buttons),
                     checked = preferences.readMenuFloatingIconLiquidGlass,

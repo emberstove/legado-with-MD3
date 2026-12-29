@@ -125,6 +125,7 @@ data class ReadSettings(
     val titleBarCustomIcons: String = "",
     val titleBarIconPosition: Int = 3,
     val showTitleBarIcons: Boolean = false,
+    val titleBarIconTransparency: Int = 30,
     val chineseConverterType: Int = 0,
     val showMenuIcon: Boolean = false,
     val titleBarCompact: Boolean = false,

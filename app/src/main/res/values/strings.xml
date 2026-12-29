@@ -209,6 +209,7 @@
     <string name="backup_fail">Backup failed\n%s</string>
     <string name="on_restore">Restoring</string>
     <string name="restore_success">Restore succeed</string>
+    <string name="restore_locations_permission_hint">Save locations restored; please re-grant folder permissions</string>
     <string name="restore_fail">Backup failed</string>
     <string name="restore_fail_with_error">Restore failed: %1$s</string>
     <string name="restore_from_local">Restore from Local</string>
@@ -2606,6 +2607,8 @@
     <string name="only_online_books">Online books only</string>
     <string name="only_local_books">Local books only</string>
     <string name="title_bar_icon_position">Floating icon position</string>
+    <string name="title_bar_icon_transparency">Floating icon transparency</string>
+    <string name="title_bar_icon_transparency_summary">Higher values make icons fainter; 0% is fully opaque</string>
     <string name="position_top_start">Top left</string>
     <string name="position_top_end">Top right</string>
     <string name="position_bottom_start">Bottom left</string>

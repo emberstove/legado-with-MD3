@@ -12,7 +12,6 @@ internal val alwaysIgnoredPreferenceKeys = setOf(
     PreferKey.defaultCover,
     PreferKey.defaultCoverDark,
     PreferKey.backupPath,
-    PreferKey.defaultBookTreeUri,
     PreferKey.webDavDeviceName,
     PreferKey.launcherIcon,
     PreferKey.bitmapCacheSize,

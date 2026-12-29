@@ -178,6 +178,7 @@
     <string name="backup_fail">备份失败\n%s</string>
     <string name="on_restore">正在恢复</string>
     <string name="restore_success">恢复成功</string>
+    <string name="restore_locations_permission_hint">保存地址已恢复，请重新授予文件夹权限</string>
     <string name="restore_fail">恢复失败</string>
     <string name="restore_fail_with_error">恢复出错：%1$s</string>
     <string name="restore_from_local">本地恢复</string>
@@ -2582,6 +2583,8 @@
     <string name="only_online_books">仅在线书籍</string>
     <string name="only_local_books">仅本地书籍</string>
     <string name="title_bar_icon_position">浮动图标位置</string>
+    <string name="title_bar_icon_transparency">浮动图标透明度</string>
+    <string name="title_bar_icon_transparency_summary">数值越大图标越淡，0% 为完全不透明</string>
     <string name="position_top_start">左上</string>
     <string name="position_top_end">右上</string>
     <string name="position_bottom_start">左下</string>

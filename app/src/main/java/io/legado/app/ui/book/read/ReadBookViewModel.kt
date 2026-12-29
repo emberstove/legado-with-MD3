@@ -2159,6 +2159,7 @@ class ReadBookViewModel(
             menuConfig = ReadMenuConfig(
                 titleBarIconPosition = ReadBookConfig.titleBarIconPosition,
                 showTitleBarIcons = ReadBookConfig.showTitleBarIcons,
+                titleBarIconTransparency = ReadBookConfig.titleBarIconTransparency,
                 readMenuFloatingBottomBar = ReadBookConfig.readMenuFloatingBottomBar,
                 readMenuBottomCornerRadius = ReadBookConfig.readMenuBottomCornerRadius,
                 readMenuIconItemsPerRow = ReadBookConfig.readMenuIconItemsPerRow,

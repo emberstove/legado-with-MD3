@@ -504,6 +504,13 @@ class ReadConfigUpdateDelegate(
                 }
                 host.updateMenuConfig { it.copy(showTitleBarIcons = update.value) }
             }
+            is ConfigUpdate.TitleBarIconTransparency -> {
+                val value = update.value.coerceIn(0, 80)
+                scope.launch {
+                    readSettingsRepository.setTitleBarIconTransparency(value)
+                }
+                host.updateMenuConfig { it.copy(titleBarIconTransparency = value) }
+            }
             is ConfigUpdate.TitleBarCompact -> {
                 scope.launch {
                     readSettingsRepository.update { it.copy(titleBarCompact = update.value) }

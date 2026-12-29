@@ -161,6 +161,7 @@ object PreferKey {
     const val importBookPath = "importBookPath"
     const val txtArchiveTreeUri = "txtArchiveTreeUri"
     const val txtArchiveEnabled = "txtArchiveEnabled"
+    const val convertToLocalBookTreeUri = "convertToLocalBookTreeUri"
     const val uploadRule = "uploadRule"
     const val tocUiUseReplace = "tocUiUseReplace"
     const val tocCountWords = "tocCountWords"
@@ -446,6 +447,8 @@ object PreferKey {
     const val titleBarCustomIcons = "titleBarCustomIcons"
     const val titleBarIconPosition = "titleBarIconPosition"
     const val showTitleBarIcons = "showTitleBarIcons"
+    /** 浮动图标透明度百分比，0 为完全不透明，越大越淡。 */
+    const val titleBarIconTransparency = "titleBarIconTransparency"
     const val showMenuIcon = "showMenuIcon"
     const val titleBarCompact = "titleBarCompact"
     const val moreActionsConfig = "moreActionsConfig"

@@ -211,7 +211,7 @@ fun TextSelectMenuConfigSheet(
                                         ) { from, to ->
                                             moveWithinGroup(group1Items, from, to)
                                         }
-                                        .draggableHandle(),
+                                        .longPressDraggableHandle(),
                                 )
                             }
                         }
@@ -265,7 +265,7 @@ fun TextSelectMenuConfigSheet(
                                         ) { from, to ->
                                             moveWithinGroup(group2Items, from, to)
                                         }
-                                        .draggableHandle(),
+                                        .longPressDraggableHandle(),
                                 )
                             }
                         }

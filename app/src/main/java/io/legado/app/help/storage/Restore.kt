@@ -40,6 +40,7 @@ import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.repository.ReadRecordRepository
 import io.legado.app.domain.gateway.AppLocaleGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
+import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.data.entities.ReadAloudVoiceEntity
 import io.legado.app.help.DirectLinkUpload
@@ -612,8 +613,33 @@ object Restore : KoinComponent {
         )
         // 经快照层批量恢复：立即对读侧生效（onRestoreFinish 的读取不再依赖回灌时机），单次原子 edit 落盘
         AppConfigStore.putAll(finalMap)
+        // 「转为本地书保存位置」独立存储，需与 config.xml 同步恢复
+        if (PreferKey.convertToLocalBookTreeUri in finalMap) {
+            ConvertToLocalLocationStore.restoreFromBackup(
+                finalMap[PreferKey.convertToLocalBookTreeUri] as? String
+            )
+        }
         // 恢复完成提示前等待落盘，dataStore.edit 返回即持久化完成
         SettingsWriter.awaitPendingWrites()
+        warnRestoredTreePermissionsIfNeeded(finalMap)
+    }
+
+    /** SAF 授权不能随备份迁移；恢复后如地址存在但未获授权，提示用户重新授予一次。 */
+    private fun warnRestoredTreePermissionsIfNeeded(finalMap: Map<String, Any>) {
+        val restoredUris = listOf(
+            finalMap[PreferKey.defaultBookTreeUri] as? String,
+            finalMap[PreferKey.txtArchiveTreeUri] as? String,
+            ConvertToLocalLocationStore.dirUri.value,
+        )
+        val needsRegrant = restoredUris.any { value ->
+            val uri = value?.takeIf { it.startsWith("content://") }
+                ?.let { runCatching { it.toUri() }.getOrNull() }
+                ?: return@any false
+            runCatching {
+                appCtx.contentResolver.persistedUriPermissions.none { it.uri == uri }
+            }.getOrDefault(false)
+        }
+        if (needsRegrant) appCtx.toastOnUi(R.string.restore_locations_permission_hint)
     }
 
     private fun readXmlToMap(file: File): Map<String, Any?> {

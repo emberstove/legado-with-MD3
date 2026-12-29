@@ -117,6 +117,7 @@ object ReadBookConfig {
     val readMenuTextColor get() = readSettings.readMenuTextColor
     val readMenuTextColorNight get() = readSettings.readMenuTextColorNight
     val showTitleBarIcons get() = readSettings.showTitleBarIcons
+    val titleBarIconTransparency get() = readSettings.titleBarIconTransparency.coerceIn(0, 80)
     val readSliderMode get() = readSettings.readSliderMode
     val showBrightnessView get() = readSettings.showBrightnessView
     val brightnessVwPos get() = readSettings.brightnessVwPos

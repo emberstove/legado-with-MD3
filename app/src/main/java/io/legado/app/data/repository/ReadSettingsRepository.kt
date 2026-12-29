@@ -328,6 +328,9 @@ class ReadSettingsRepository(
     suspend fun setShowTitleBarIcons(value: Boolean) =
         settingsRepository.putBoolean(PreferKey.showTitleBarIcons, value)
 
+    suspend fun setTitleBarIconTransparency(value: Int) =
+        settingsRepository.putInt(PreferKey.titleBarIconTransparency, value.coerceIn(0, 80))
+
     suspend fun setShowMenuIcon(value: Boolean) =
         settingsRepository.putBoolean(PreferKey.showMenuIcon, value)
 
@@ -497,6 +500,7 @@ class ReadSettingsRepository(
             titleBarCustomIcons = compatDsValue(Keys.TitleBarCustomIcons, ""),
             titleBarIconPosition = compatDsValue(Keys.TitleBarIconPosition, 3),
             showTitleBarIcons = compatDsValue(Keys.ShowTitleBarIcons, false),
+            titleBarIconTransparency = compatDsValue(Keys.TitleBarIconTransparency, 30),
             chineseConverterType = compatDsValue(Keys.ChineseConverterType, 0),
             showMenuIcon = compatDsValue(Keys.ShowMenuIcon, false),
             titleBarCompact = compatDsValue(Keys.TitleBarCompact, false),
@@ -626,6 +630,7 @@ class ReadSettingsRepository(
         val TitleBarCustomIcons = stringPreferencesKey(PreferKey.titleBarCustomIcons)
         val TitleBarIconPosition = intPreferencesKey(PreferKey.titleBarIconPosition)
         val ShowTitleBarIcons = booleanPreferencesKey(PreferKey.showTitleBarIcons)
+        val TitleBarIconTransparency = intPreferencesKey(PreferKey.titleBarIconTransparency)
         val ChineseConverterType = intPreferencesKey(PreferKey.chineseConverterType)
         val ShowMenuIcon = booleanPreferencesKey(PreferKey.showMenuIcon)
         val TitleBarCompact = booleanPreferencesKey(PreferKey.titleBarCompact)
@@ -761,6 +766,7 @@ internal fun ReadSettings.toGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.titleBarCustomIcons to titleBarCustomIcons,
     PreferKey.titleBarIconPosition to titleBarIconPosition,
     PreferKey.showTitleBarIcons to showTitleBarIcons,
+    PreferKey.titleBarIconTransparency to titleBarIconTransparency,
     PreferKey.chineseConverterType to chineseConverterType,
     PreferKey.showMenuIcon to showMenuIcon,
     PreferKey.titleBarCompact to titleBarCompact,

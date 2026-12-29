@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -65,9 +66,11 @@ internal fun FloatingIconRow(
 
     if (floatingIcons.isEmpty()) return
 
+    val iconAlpha = 1f - state.menuConfig.titleBarIconTransparency.coerceIn(0, 80) / 100f
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = iconAlpha }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(all = 16.dp),
         horizontalArrangement = when (alignment) {

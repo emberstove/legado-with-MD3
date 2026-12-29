@@ -344,7 +344,7 @@ private fun ReplaceRulesPage(
                                         )
                                     }
                                 }
-                                .draggableHandle(),
+                                .longPressDraggableHandle(),
                         )
                     }
                 }
