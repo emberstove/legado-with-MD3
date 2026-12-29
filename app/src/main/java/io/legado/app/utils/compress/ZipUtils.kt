@@ -12,6 +12,10 @@ import java.util.zip.*
 @Suppress("unused", "MemberVisibilityCanBePrivate")
 object ZipUtils {
 
+    // 解压上限，防止 zip bomb 占满存储或耗尽内存/时间
+    private const val MAX_ENTRY_COUNT = 20000
+    private const val MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024
+
     fun gzipByteArray(byteArray: ByteArray): ByteArray {
         val byteOut = ByteArrayOutputStream()
         val zip = GZIPOutputStream(byteOut)
@@ -234,8 +238,14 @@ object ZipUtils {
         filter: ((String) -> Boolean)? = null
     ): List<File> {
         val files = arrayListOf<File>()
+        var totalBytes = 0L
+        var entryCount = 0
         var entry: ZipEntry?
         while (zipInputStream.nextEntry.also { entry = it } != null) {
+            entryCount++
+            if (entryCount > MAX_ENTRY_COUNT) {
+                throw SecurityException("压缩文件条目过多")
+            }
             val entryName = entry!!.name
             val entryFile = File(dir, entryName)
             val dirPath = dir.canonicalPath
@@ -257,10 +267,20 @@ object ZipUtils {
             if (!entryFile.exists()) {
                 entryFile.createNewFile()
                 entryFile.setReadable(true)
-                entryFile.setExecutable(true)
             }
-            FileOutputStream(entryFile).use {
-                zipInputStream.copyTo(it)
+            FileOutputStream(entryFile).use { output ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val read = zipInputStream.read(buffer)
+                    if (read == -1) break
+                    totalBytes += read
+                    if (totalBytes > MAX_TOTAL_BYTES) {
+                        output.close()
+                        entryFile.delete()
+                        throw SecurityException("压缩文件解压后过大")
+                    }
+                    output.write(buffer, 0, read)
+                }
                 files.add(entryFile)
             }
         }

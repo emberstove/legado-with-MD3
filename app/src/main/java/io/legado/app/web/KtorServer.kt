@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.UUID
 
 class KtorServer(private val port: Int) {
     private var server: EmbeddedServer<*, *>? = null
@@ -63,9 +64,22 @@ class KtorServer(private val port: Int) {
                 post("/saveBookProgress") { handlePost { BookController.saveBookProgress(it) } }
                 post("/addLocalBook") {
                     WebService.serve()
-                    val multipart = call.receiveMultipart()
+                    // 先按 Content-Length 拦截明显超限的上传，避免读完整个请求体才报错。
+                    val requestLength = call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+                    if (requestLength != null &&
+                        requestLength > MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+                    ) {
+                        call.respond(HttpStatusCode.PayloadTooLarge, "File too large")
+                        return@post
+                    }
+                    // 放宽 Ktor 默认 50MB 的分片上限，由下方流式计数统一按 MAX_UPLOAD_BYTES 判定。
+                    val multipart = call.receiveMultipart(
+                        formFieldLimit = MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+                    )
                     var fileName: String? = null
-                    val tempFile = File(appCtx.cacheDir, "upload_${System.currentTimeMillis()}")
+                    var fileSize = 0L
+                    var tooLarge = false
+                    val tempFile = File(appCtx.cacheDir, "upload_${UUID.randomUUID()}")
                     try {
                         multipart.forEachPart { part ->
                             when (part) {
@@ -79,6 +93,18 @@ class KtorServer(private val port: Int) {
                                         while (true) {
                                             val bytesRead = channel.readAvailable(buffer)
                                             if (bytesRead == -1) break
+                                            fileSize += bytesRead
+                                            if (fileSize > MAX_UPLOAD_BYTES) {
+                                                tooLarge = true
+                                                // 不再落盘，但要读完该分片，保证连接上能正常返回 413。
+                                                var drained = 0L
+                                                while (drained <= DRAIN_LIMIT_BYTES) {
+                                                    val drainedRead = channel.readAvailable(buffer)
+                                                    if (drainedRead == -1) break
+                                                    drained += drainedRead
+                                                }
+                                                break
+                                            }
                                             output.write(buffer, 0, bytesRead)
                                         }
                                     }
@@ -90,7 +116,9 @@ class KtorServer(private val port: Int) {
                             }
                             part.dispose()
                         }
-                        if (fileName != null && tempFile.exists()) {
+                        if (tooLarge) {
+                            call.respond(HttpStatusCode.PayloadTooLarge, "File too large")
+                        } else if (fileName != null && tempFile.exists()) {
                             val returnData = withContext(Dispatchers.IO) {
                                 kotlin.runCatching {
                                     tempFile.inputStream().use {
@@ -106,6 +134,15 @@ class KtorServer(private val port: Int) {
                             respondReturnData(returnData)
                         } else {
                             call.respond(HttpStatusCode.BadRequest, "Missing fileName or fileData")
+                        }
+                    } catch (e: Throwable) {
+                        LogUtils.e(TAG, "addLocalBook error: ${e.stackTraceStr}")
+                        runCatching {
+                            call.respond(
+                                if (tooLarge) HttpStatusCode.PayloadTooLarge
+                                else HttpStatusCode.InternalServerError,
+                                e.localizedMessage ?: "Upload error"
+                            )
                         }
                     } finally {
                         if (tempFile.exists()) tempFile.delete()
@@ -178,13 +215,38 @@ class KtorServer(private val port: Int) {
     ) {
         WebService.serve()
         try {
-            val postData = call.receiveText()
+            val postData = receiveTextWithLimit(MAX_POST_BYTES)
+            if (postData == null) {
+                call.respond(HttpStatusCode.PayloadTooLarge, "Request body too large")
+                return
+            }
             val returnData = block(postData)
             respondReturnData(returnData)
         } catch (e: Exception) {
             LogUtils.e(TAG, e.stackTraceStr)
             respondReturnData(ReturnData().setErrorMsg(e.localizedMessage ?: e.message ?: "Unknown error"))
         }
+    }
+
+    /**
+     * 流式读取请求体并限制上限，防止超大 body 占满内存。
+     * 返回 null 表示超过 [limit]。
+     */
+    private suspend fun RoutingContext.receiveTextWithLimit(limit: Long): String? {
+        val contentLength = call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+        if (contentLength != null && contentLength > limit) return null
+        val channel = call.receiveChannel()
+        val buffer = ByteArray(8192)
+        val output = ByteArrayOutputStream()
+        var total = 0L
+        while (true) {
+            val read = channel.readAvailable(buffer)
+            if (read == -1) break
+            total += read
+            if (total > limit) return null
+            output.write(buffer, 0, read)
+        }
+        return output.toString(Charsets.UTF_8.name())
     }
 
     private suspend fun RoutingContext.handleGet(
@@ -221,5 +283,9 @@ class KtorServer(private val port: Int) {
 
     companion object {
         private const val TAG = "KtorServer"
+        private const val MAX_UPLOAD_BYTES = 100L * 1024 * 1024
+        private const val MAX_POST_BYTES = 10L * 1024 * 1024
+        private const val MULTIPART_OVERHEAD_BYTES = 1024L * 1024
+        private const val DRAIN_LIMIT_BYTES = 16L * 1024 * 1024
     }
 }

@@ -17,6 +17,8 @@ class AssetsWeb(rootPath: String) {
     }
 
     fun getInputStream(path: String): InputStream? {
+        // 拒绝 .. 路径段与反斜杠，避免越过 assets/web 目录读取其它资源。
+        if (path.contains('\\') || path.split('/').any { it == ".." }) return null
         val path1 = (rootPath + "/" + path).replace("/+".toRegex(), "/").trimStart('/')
         return try {
             assetManager.open(path1)

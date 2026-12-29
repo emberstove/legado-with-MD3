@@ -1,7 +1,6 @@
 package io.legado.app.api.controller
 
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toBitmap
 import com.bumptech.glide.Glide
 import com.google.gson.JsonParser
@@ -34,28 +33,39 @@ import io.legado.app.utils.cnCompare
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.stackTraceStr
+import io.legado.app.utils.UrlSafety
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import org.koin.core.context.GlobalContext
 import java.io.File
-import java.util.WeakHashMap
 import java.util.concurrent.TimeUnit
 
 object BookController {
 
     private val bookshelfGateway by lazy { GlobalContext.get().get<BookshelfSettingsGateway>() }
 
-    private val defaultCoverCache by lazy { WeakHashMap<Drawable, Bitmap>() }
+    // 默认封面只有一种，懒加载单值缓存即可；原先的 WeakHashMap 非线程安全且 key 为常驻单例，没有意义。
+    private val defaultCoverBitmap by lazy {
+        Glide.with(appCtx)
+            .asBitmap()
+            .load(BookCover.defaultDrawable.toBitmap())
+            .override(84, 112)
+            .centerCrop()
+            .submit()
+            .get()
+    }
 
     /**
-     * /cover 只允许网络封面地址或应用自有目录内的本地封面（cover_cache、自定义封面等），
-     * 拒绝任意本地路径、content:// 与 file:// 等，避免被当作任意文件读取接口。
+     * /cover 只允许公网封面地址或应用自有目录内的本地封面（cover_cache、自定义封面等），
+     * 拒绝任意本地路径、content://、file:// 以及回环/内网地址，避免被当作任意文件读取或 SSRF 接口。
      */
     private fun isAllowedCoverPath(path: String): Boolean {
         if (path.isBlank()) return false
-        if (path.startsWith("http://", true) || path.startsWith("https://", true)) return true
+        if (path.startsWith("http://", true) || path.startsWith("https://", true)) {
+            return UrlSafety.isAllowedRemoteUrl(path)
+        }
         if (!path.startsWith("/")) return false
         val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
         val roots = listOfNotNull(
@@ -113,16 +123,7 @@ object BookController {
             returnData.setData(ftBitmap.get(3, TimeUnit.SECONDS))
         } catch (e: Exception) {
             try {
-                val defaultBitmap = defaultCoverCache.getOrPut(BookCover.defaultDrawable) {
-                    Glide.with(appCtx)
-                        .asBitmap()
-                        .load(BookCover.defaultDrawable.toBitmap())
-                        .override(84, 112)
-                        .centerCrop()
-                        .submit()
-                        .get()
-                }
-                returnData.setData(defaultBitmap)
+                returnData.setData(defaultCoverBitmap)
             } catch (e: Exception) {
                 returnData.setErrorMsg(e.localizedMessage ?: "getCover error")
             }

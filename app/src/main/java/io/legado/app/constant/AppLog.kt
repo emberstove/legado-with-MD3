@@ -24,35 +24,34 @@ object AppLog {
     @Synchronized
     private fun logsSnapshot() = mLogs.toList()
 
-    @Synchronized
     fun put(message: String?, throwable: Throwable? = null, toast: Boolean = false) {
         message ?: return
+        // toast 投递放在锁外，避免持锁期间做 UI 线程调度。
         if (toast) {
             appCtx.toastOnUi(message)
         }
-        if (mLogs.size >= 100) {
-            mLogs.removeLastOrNull()
-        }
-        if (throwable == null) {
-            LogUtils.d("AppLog", message)
-        } else {
-            LogUtils.d("AppLog", "$message\n${throwable.stackTraceToString()}")
-        }
-        mLogs.add(0, Triple(System.currentTimeMillis(), message, throwable))
-        if (BuildConfig.DEBUG) {
-            val stackTrace = Thread.currentThread().stackTrace
-            Log.e(stackTrace[3].className, message, throwable)
-        }
+        appendLog(message, throwable, writeLog = true)
     }
 
-    @Synchronized
     fun putNotSave(message: String?, throwable: Throwable? = null, toast: Boolean = false) {
         message ?: return
         if (toast) {
             appCtx.toastOnUi(message)
         }
+        appendLog(message, throwable, writeLog = false)
+    }
+
+    @Synchronized
+    private fun appendLog(message: String, throwable: Throwable?, writeLog: Boolean) {
         if (mLogs.size >= 100) {
             mLogs.removeLastOrNull()
+        }
+        if (writeLog) {
+            if (throwable == null) {
+                LogUtils.d("AppLog", message)
+            } else {
+                LogUtils.d("AppLog", "$message\n${throwable.stackTraceToString()}")
+            }
         }
         mLogs.add(0, Triple(System.currentTimeMillis(), message, throwable))
         if (BuildConfig.DEBUG) {

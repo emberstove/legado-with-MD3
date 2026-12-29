@@ -121,7 +121,7 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
                 "theme" -> showDialogFragment(ImportThemeDialog(it.second, true))
                 "txtRule" -> showDialogFragment(ImportTxtTocRuleDialog(it.second, true))
                 "dictRule" -> showDialogFragment(ImportDictRuleDialog(it.second, true))
-                "bubblePack" -> importBubblePack(Uri.parse(it.second))
+                "bubblePack" -> confirmBubblePackImport(Uri.parse(it.second))
             }
         }
         viewModel.errorLive.observe(this) {
@@ -195,6 +195,15 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
                 openTreeLauncher.launch(null)
             },
         )
+    }
+
+    /** 外部应用可通过“打开方式”把气泡包 zip 传进来，安装前先让用户确认。 */
+    private fun confirmBubblePackImport(uri: Uri) {
+        alert("导入确认", "将导入段评气泡包，是否继续？") {
+            yesButton { importBubblePack(uri) }
+            noButton { finish() }
+            onCancelled { finish() }
+        }
     }
 
     /**

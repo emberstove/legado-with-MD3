@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Debug
+import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.webkit.WebSettings
@@ -54,7 +55,16 @@ class CrashHandler(val context: Context) : Thread.UncaughtExceptionHandler {
     override fun uncaughtException(thread: Thread, ex: Throwable) {
         if (shouldAbsorb(ex)) {
             AppLog.put("发生未捕获的异常\n${ex.localizedMessage}", ex)
-            Looper.loop()
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                // 主线程的特定可恢复异常：记录后短暂延迟结束进程，避免带损坏状态继续运行。
+                Handler(Looper.getMainLooper()).postDelayed({
+                    Process.killProcess(Process.myPid())
+                    exitProcess(10)
+                }, 500)
+            } else {
+                // 非主线程没有 Looper，直接交回系统默认处理器，避免 Looper.loop() 二次抛异常逃逸。
+                mDefaultHandler?.uncaughtException(thread, ex)
+            }
         } else {
             ReadAloud.stop(context)
             if (handleException(ex)) {
