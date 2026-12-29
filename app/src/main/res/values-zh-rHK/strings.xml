@@ -1858,6 +1858,10 @@
     <string name="cover_grid">封面網格</string>
     <string name="cover_reset">重置封面</string>
     <string name="cover_rule_fields_required">搜索 URL 和封面規則不能為空</string>
+    <string name="cover_rule_url_invalid">搜索 URL 無效：需以 http://、https:// 或 data: 開頭</string>
+    <string name="cover_rule_syntax_error">封面規則語法有誤：%1$s</string>
+    <string name="cover_rule_invalid">預設封面源無效：%1$s。請到 封面設定 → 封面規則 檢查</string>
+    <string name="cover_rule_load_failed">預設封面源載入失敗：%1$s</string>
     <string name="cover_selected_images_count">已選擇 %1$d 張圖片</string>
     <string name="cover_show_shadow">顯示字體陰影</string>
     <string name="cover_show_stroke">顯示字體描邊</string>

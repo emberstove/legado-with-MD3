@@ -68,6 +68,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.webdav.ObjectNotFoundException
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
+import io.legado.app.model.CoverRuleValidator
 import io.legado.app.model.ReadBook
 import io.legado.app.model.SourceCallBack
 import io.legado.app.model.analyzeRule.AnalyzeUrl
@@ -1266,25 +1267,56 @@ class BookInfoViewModel(
         }
     }
 
+    /** 同一本书在本次打开期间只提示一次默认封面源问题，避免重复弹 toast。 */
+    private val coverRulePromptedBooks = mutableSetOf<String>()
+
     private fun upCoverByRule(book: Book) {
         execute {
+            var coverPrompt: String? = null
             if (book.coverUrl.isNullOrBlank() && book.customCoverUrl.isNullOrBlank()) {
-                val coverUrl = BookCover.searchCover(book)
-                if (!coverUrl.isNullOrBlank()) {
-                    book.customCoverUrl = coverUrl
-                    if (inBookshelf) {
-                        saveBook(book)
+                when (val result = BookCover.searchCover(book)) {
+                    is BookCover.CoverSearchResult.Found -> {
+                        book.customCoverUrl = result.coverUrl
+                        if (inBookshelf) {
+                            saveBook(book)
+                        }
+                    }
+                    BookCover.CoverSearchResult.Disabled -> Unit
+                    BookCover.CoverSearchResult.NotFound ->
+                        AppLog.put("默认封面源未找到匹配封面：${book.name}")
+                    is BookCover.CoverSearchResult.Invalid -> {
+                        val detail = coverRuleInvalidDetail(result.validation)
+                        AppLog.put("默认封面源无效：$detail")
+                        coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
+                    }
+                    is BookCover.CoverSearchResult.Failed -> {
+                        AppLog.put("默认封面源加载失败：${result.reason}")
+                        coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)
                     }
                 }
             }
-            book
-        }.onSuccess {
-            if (currentBook?.bookUrl == it.bookUrl) {
-                currentBook = it
+            book to coverPrompt
+        }.onSuccess { (book, coverPrompt) ->
+            if (currentBook?.bookUrl == book.bookUrl) {
+                currentBook = book
                 syncUiState()
+                if (coverPrompt != null && coverRulePromptedBooks.add(book.bookUrl)) {
+                    showMessage(coverPrompt)
+                }
             }
         }
     }
+
+    private fun coverRuleInvalidDetail(validation: CoverRuleValidator.Result): String =
+        when (validation) {
+            CoverRuleValidator.Result.BlankFields ->
+                context.getString(R.string.cover_rule_fields_required)
+            CoverRuleValidator.Result.InvalidSearchUrl ->
+                context.getString(R.string.cover_rule_url_invalid)
+            is CoverRuleValidator.Result.InvalidScript ->
+                context.getString(R.string.cover_rule_syntax_error, validation.detail)
+            CoverRuleValidator.Result.Valid -> ""
+        }
 
     private fun refreshMeta(book: Book) {
         execute {

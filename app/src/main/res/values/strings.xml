@@ -1436,6 +1436,10 @@
 	<string name="cover_rule_edit">Cover Rules</string>
     <string name="cover_rule_summary">Use the cover rule to retrieve the cover when entering the details page</string>
     <string name="cover_rule_fields_required">Search URL and cover rule cannot be empty</string>
+    <string name="cover_rule_url_invalid">Invalid search URL: must start with http://, https:// or data:</string>
+    <string name="cover_rule_syntax_error">Cover rule syntax error: %1$s</string>
+    <string name="cover_rule_invalid">Default cover source is invalid: %1$s. Check Cover settings → Cover Rules</string>
+    <string name="cover_rule_load_failed">Failed to load the default cover source: %1$s</string>
     <string name="cover_selected_images_count">%1$d images selected</string>
     <string name="scroll_to_dur_source">Navigate to the current book source</string>
     <string name="sys_tts_config">System tts Settings</string>

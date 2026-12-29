@@ -60,4 +60,5 @@ sealed interface CoverConfigIntent {
 
 sealed interface CoverConfigEffect {
     data class ShowToast(val stringRes: Int) : CoverConfigEffect
+    data class ShowMessage(val message: String) : CoverConfigEffect
 }

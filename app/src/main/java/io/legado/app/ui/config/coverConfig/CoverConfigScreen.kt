@@ -48,6 +48,7 @@ fun CoverConfigRouteScreen(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is CoverConfigEffect.ShowToast -> context.toastOnUi(effect.stringRes)
+                is CoverConfigEffect.ShowMessage -> context.toastOnUi(effect.message)
             }
         }
     }

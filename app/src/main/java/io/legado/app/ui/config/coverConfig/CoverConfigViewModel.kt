@@ -8,6 +8,7 @@ import io.legado.app.domain.model.settings.CoverSettings
 import io.legado.app.domain.usecase.CoverAlbumUseCase
 import io.legado.app.help.DefaultData
 import io.legado.app.model.BookCover
+import io.legado.app.model.CoverRuleValidator
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import splitties.init.appCtx
 
 class CoverConfigViewModel(
     private val coverAlbumUseCase: CoverAlbumUseCase,
@@ -127,9 +129,24 @@ class CoverConfigViewModel(
 
     private fun saveRule() {
         val state = _uiState.value.rule
-        if (state.searchUrl.isBlank() || state.coverRule.isBlank()) {
-            _effects.tryEmit(CoverConfigEffect.ShowToast(R.string.cover_rule_fields_required))
-            return
+        when (val validation = CoverRuleValidator.validate(state.searchUrl, state.coverRule)) {
+            CoverRuleValidator.Result.BlankFields -> {
+                _effects.tryEmit(CoverConfigEffect.ShowToast(R.string.cover_rule_fields_required))
+                return
+            }
+            CoverRuleValidator.Result.InvalidSearchUrl -> {
+                _effects.tryEmit(CoverConfigEffect.ShowToast(R.string.cover_rule_url_invalid))
+                return
+            }
+            is CoverRuleValidator.Result.InvalidScript -> {
+                _effects.tryEmit(
+                    CoverConfigEffect.ShowMessage(
+                        appCtx.getString(R.string.cover_rule_syntax_error, validation.detail)
+                    )
+                )
+                return
+            }
+            CoverRuleValidator.Result.Valid -> Unit
         }
         viewModelScope.launch(Dispatchers.IO) {
             val rule = BookCover.CoverRule(state.enabled, state.searchUrl, state.coverRule)

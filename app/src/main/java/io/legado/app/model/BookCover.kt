@@ -38,6 +38,7 @@ import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.isNightMode
 import io.legado.app.utils.sysConfiguration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -248,24 +249,46 @@ object BookCover : KoinComponent {
             .getOrNull()
     }
 
-    suspend fun searchCover(book: Book): String? {
+    /** 默认封面源（封面规则）的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配”。 */
+    sealed interface CoverSearchResult {
+        data class Found(val coverUrl: String) : CoverSearchResult
+        data object Disabled : CoverSearchResult
+        data class Invalid(val validation: CoverRuleValidator.Result) : CoverSearchResult
+        data object NotFound : CoverSearchResult
+        data class Failed(val reason: String) : CoverSearchResult
+    }
+
+    suspend fun searchCover(book: Book): CoverSearchResult {
         val config = getCoverRule()
-        if (!config.enable || config.searchUrl.isBlank() || config.coverRule.isBlank()) {
-            return null
+        if (!config.enable) return CoverSearchResult.Disabled
+        val validation = CoverRuleValidator.validate(config.searchUrl, config.coverRule)
+        if (validation != CoverRuleValidator.Result.Valid) {
+            return CoverSearchResult.Invalid(validation)
         }
-        val analyzeUrl = AnalyzeUrl(
-            config.searchUrl,
-            book.name,
-            source = config,
-            coroutineContext = currentCoroutineContext(),
-            hasLoginHeader = false
-        )
-        val res = analyzeUrl.getStrResponseAwait()
-        val analyzeRule = AnalyzeRule(book)
-        analyzeRule.setCoroutineContext(currentCoroutineContext())
-        analyzeRule.setContent(res.body)
-        analyzeRule.setRedirectUrl(res.url)
-        return analyzeRule.getString(config.coverRule, isUrl = true)
+        val coverUrl = try {
+            val analyzeUrl = AnalyzeUrl(
+                config.searchUrl,
+                book.name,
+                source = config,
+                coroutineContext = currentCoroutineContext(),
+                hasLoginHeader = false
+            )
+            val res = analyzeUrl.getStrResponseAwait()
+            val analyzeRule = AnalyzeRule(book)
+            analyzeRule.setCoroutineContext(currentCoroutineContext())
+            analyzeRule.setContent(res.body)
+            analyzeRule.setRedirectUrl(res.url)
+            analyzeRule.getString(config.coverRule, isUrl = true).trim()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            return CoverSearchResult.Failed(e.localizedMessage ?: e.javaClass.simpleName)
+        }
+        return if (coverUrl.isBlank()) {
+            CoverSearchResult.NotFound
+        } else {
+            CoverSearchResult.Found(coverUrl)
+        }
     }
 
     fun saveCoverRule(config: CoverRule) {
