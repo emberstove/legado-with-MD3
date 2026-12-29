@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,9 +90,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.Book
+import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.book.isLocal
 import io.legado.app.ui.replace.ReplaceEditRoute
@@ -235,8 +238,10 @@ fun TocRouteScreen(
         },
         initialPage = initialPage,
     )
+    val convertLocation = rememberConvertToLocalLocation()
     if (showConvertConfirm) {
         ConvertToLocalBookConfirmDialog(
+            location = convertLocation,
             onConfirm = {
                 showConvertConfirm = false
                 viewModel.onIntent(TocIntent.ConvertToLocalBook)
@@ -1340,16 +1345,67 @@ private fun StatusIcon(
     }
 }
 
+/** 「转为本地书」保存位置的当前状态与选择入口，三个转换入口共用。 */
+data class ConvertToLocalLocationState(
+    val label: String,
+    val isCustom: Boolean,
+    val onPick: () -> Unit,
+    val onReset: () -> Unit,
+)
+
+@Composable
+fun rememberConvertToLocalLocation(): ConvertToLocalLocationState {
+    val dirUri by ConvertToLocalLocationStore.dirUri.collectAsStateWithLifecycle()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) ConvertToLocalLocationStore.save(uri)
+    }
+    val customName = dirUri?.let { ConvertToLocalLocationStore.displayName(it) }
+    return ConvertToLocalLocationState(
+        label = customName ?: stringResource(R.string.convert_to_local_book_location_default),
+        isCustom = customName != null,
+        onPick = { launcher.launch(dirUri?.toUri()) },
+        onReset = { ConvertToLocalLocationStore.clear() },
+    )
+}
+
 /** 「转为本地书」的二次确认弹窗，供详情页、目录页、阅读页目录面板共用。 */
 @Composable
 fun ConvertToLocalBookConfirmDialog(
+    location: ConvertToLocalLocationState,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.convert_to_local_book_confirm_title)) },
-        text = { Text(stringResource(R.string.convert_to_local_book_confirm_message)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.convert_to_local_book_confirm_message))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .clickable(onClick = location.onPick),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.convert_to_local_book_location),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = location.label,
+                        modifier = Modifier.weight(1.4f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (location.isCustom) {
+                        TextButton(onClick = location.onReset) {
+                            Text(stringResource(R.string.convert_to_local_book_location_reset))
+                        }
+                    }
+                }
+            }
+        },
         confirmButton = {
             Button(onClick = onConfirm) {
                 Text(stringResource(R.string.convert_to_local_book))

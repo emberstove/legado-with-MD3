@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import io.legado.app.ui.book.toc.ConvertToLocalBookConfirmDialog
+import io.legado.app.ui.book.toc.rememberConvertToLocalLocation
 import io.legado.app.ui.book.toc.ConvertToLocalBookProgressDialog
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Timeline
@@ -302,8 +303,10 @@ fun BookInfoScreen(
         )
     }
 
+    val convertLocation = rememberConvertToLocalLocation()
     if (showConvertConfirm) {
         ConvertToLocalBookConfirmDialog(
+            location = convertLocation,
             onConfirm = {
                 showConvertConfirm = false
                 onIntent(BookInfoIntent.ConvertToLocalBook)

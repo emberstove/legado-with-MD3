@@ -1917,6 +1917,10 @@
     <string name="convert_to_local_book_no_chapters">目录为空，无法转换</string>
     <string name="convert_to_local_book_no_content">未生成正文，无法转换</string>
     <string name="convert_to_local_book_chapter_timeout">「%1$s」抓取超时</string>
+    <string name="convert_to_local_book_location">保存位置</string>
+    <string name="convert_to_local_book_location_default">应用内（默认）</string>
+    <string name="convert_to_local_book_location_reset">恢复默认</string>
+    <string name="convert_to_local_book_location_unwritable">所选保存位置无法写入，请重新选择或恢复默认</string>
     <string name="select_toc_rule">选择目录规则</string>
     <string name="select_rule_to_preview_chapters">选择规则立即预览章节列表</string>
     <string name="chapter_count_format">%d 章</string>

@@ -1,6 +1,8 @@
 package io.legado.app.domain.usecase
 
 import android.net.Uri
+import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
@@ -41,8 +43,9 @@ private const val CONVERT_CHAPTER_TIMEOUT_MS = 120_000L
  * 作为新本地书入库 → 仅在上述全部成功且本地目录非空后，删除原在线书。
  *
  * 导出参数使用 [BookExportSettingsGateway] 的字符集/替换规则设置，但强制写章节标题、
- * 不上传 WebDAV、不触碰任何用户文件；生成的 TXT 位于应用私有持久目录，直接作为新本地书的
- * 正式文件保留（importNewExport 不复制文件，成功后删除会导致新书「文件不存在」），
+ * 不上传 WebDAV；保存位置由 [ConvertToLocalLocationStore] 决定：默认写入应用私有持久目录，
+ * 用户也可在系统目录选择器中自选文件夹。生成的 TXT 直接作为新本地书的正式文件保留
+ * （importNewExport 不复制文件，成功后删除会导致新书「文件不存在」），
  * 仅在失败或取消时清理这份半成品。
  */
 class ConvertOnlineBookToLocalUseCase(
@@ -61,6 +64,7 @@ class ConvertOnlineBookToLocalUseCase(
     ): Result<Book> = mutex.withLock {
         withContext(Dispatchers.IO) {
             var generatedFile: File? = null
+            var safFile: DocumentFile? = null
             var committed = false
             try {
                 val book = bookRepository.getBook(bookUrl)
@@ -81,16 +85,31 @@ class ConvertOnlineBookToLocalUseCase(
                     book.getUseReplaceRule(otherSettingsGateway.currentSettings.replaceEnableDefault)
                 val contentProcessor = ContentProcessor.get(book.name, book.origin)
 
-                val dir = File(appCtx.filesDir, "online_to_local").apply { mkdirs() }
                 val safeName = "${book.name}_${book.author}_${System.currentTimeMillis()}"
                     .replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_")
                     .take(120)
-                generatedFile = File(dir, "$safeName.txt")
+                val fileName = "$safeName.txt"
+                // 用户自选目录时写 SAF 文件；未选或目录不可写时回退应用内私有目录。
+                val safDir = ConvertToLocalLocationStore.dirUri.value
+                    ?.let { DocumentFile.fromTreeUri(appCtx, it.toUri()) }
+                    ?.takeIf { it.isDirectory && it.canWrite() }
+                safFile = runCatching { safDir?.createFile("text/plain", fileName) }.getOrNull()
+                if (safFile == null) {
+                    val dir = File(appCtx.filesDir, "online_to_local").apply { mkdirs() }
+                    generatedFile = File(dir, fileName)
+                }
+                val targetUri = safFile?.uri ?: Uri.fromFile(generatedFile!!)
+                val writer = safFile?.let { file ->
+                    appCtx.contentResolver.openOutputStream(file.uri)?.bufferedWriter(charset)
+                        ?: throw IllegalStateException(
+                            appCtx.getString(R.string.convert_to_local_book_location_unwritable)
+                        )
+                } ?: generatedFile!!.bufferedWriter(charset)
 
                 // 与一键缓存共用并发上限与单章超时策略：并发抓正文、按目录顺序写盘。
                 val concurrency = downloadCacheSettingsGateway.currentSettings
                     .cacheBookThreadCount.coerceIn(1, CacheBook.maxDownloadConcurrency)
-                generatedFile.bufferedWriter(charset).use { bw ->
+                writer.use { bw ->
                     flow {
                         chapters.forEach { emit(it) }
                     }.mapAsync(concurrency) { chapter ->
@@ -134,15 +153,15 @@ class ConvertOnlineBookToLocalUseCase(
                         onProgress(index + 1, chapters.size)
                     }
                 }
-                val generated = generatedFile
-                if (generated.length() == 0L) {
+                val writtenLength = safFile?.length() ?: generatedFile!!.length()
+                if (writtenLength == 0L) {
                     throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_no_content))
                 }
 
                 val imported = appDb.runInTransaction(java.util.concurrent.Callable {
                     coroutineContext.ensureActive()
                     LocalBook.importNewExport(
-                        Uri.fromFile(generated),
+                        targetUri,
                         privateBook = book.isPrivate,
                         groupMask = book.group,
                         knownNameAuthor = book.name to book.author,
@@ -164,7 +183,10 @@ class ConvertOnlineBookToLocalUseCase(
                 AppLog.put("在线书转为本地书失败:$bookUrl", e)
                 Result.failure(e)
             } finally {
-                if (!committed) generatedFile?.delete()
+                if (!committed) {
+                    generatedFile?.delete()
+                    safFile?.let { runCatching { DocumentFile.fromSingleUri(appCtx, it.uri)?.delete() } }
+                }
             }
         }
     }
