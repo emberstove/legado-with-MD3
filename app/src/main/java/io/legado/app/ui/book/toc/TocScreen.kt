@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -97,6 +98,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.book.isLocal
+import io.legado.app.help.book.isLocalTxt
 import io.legado.app.ui.replace.ReplaceEditRoute
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPaddingOnlyVertical
@@ -127,6 +129,7 @@ import io.legado.app.ui.widget.components.tabRow.AppTabRow
 import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.DynamicTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
+import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -501,6 +504,16 @@ fun TocScreen(
                 onSearchQueryChange = { onIntent(TocIntent.SetSearchQuery(it)) },
                 searchPlaceholder = stringResource(R.string.search_chapters),
                 onClearSelection = { onIntent(TocIntent.ClearSelection) },
+                topBarActions = {
+                    val currentBook = book
+                    if (currentBook != null && currentBook.isLocal && currentBook.isLocalTxt) {
+                        TopBarActionButton(
+                            onClick = { onEditLocalTocRule(currentBook.tocUrl) },
+                            imageVector = Icons.Default.FormatListNumbered,
+                            contentDescription = stringResource(R.string.local_book_toc_rule),
+                        )
+                    }
+                },
                 menuGroups = if (pagerState.currentPage == 0) {
                     buildList {
                         add(
@@ -549,10 +562,6 @@ fun TocScreen(
                                 AppActionGroup(
                                     id = "toc_local_book",
                                     actions = persistentListOf(
-                                        AppAction(
-                                            TocMenuAction.LocalTocRule.id,
-                                            stringResource(TocMenuAction.LocalTocRule.labelRes),
-                                        ),
                                         AppAction(
                                             TocMenuAction.SplitLongChapters.id,
                                             stringResource(TocMenuAction.SplitLongChapters.labelRes),

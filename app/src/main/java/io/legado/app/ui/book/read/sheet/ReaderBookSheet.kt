@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FindReplace
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -802,6 +803,15 @@ private fun ReaderBookTocPage(
                     onClick = { showConvertConfirm = true },
                 )
             }
+            val currentBook = state.book
+            if (currentBook != null && currentBook.isLocal && currentBook.isLocalTxt) {
+                CompactToolIconBox(
+                    selected = false,
+                    icon = Icons.Default.FormatListNumbered,
+                    contentDescription = stringResource(R.string.txt_toc_rule),
+                    onClick = { onEditLocalTocRule(currentBook.tocUrl) },
+                )
+            }
             Box {
                 CompactToolIconBox(
                     selected = menuExpanded,
@@ -1156,8 +1166,6 @@ private fun readerBookTocMenuGroups(state: TocUiState): ImmutableList<AppActionG
             ReaderBookTocMenuAction.ExpandAllVolumes,
             ReaderBookTocMenuAction.CollapseAllVolumes,
             -> if (!hasVolume) return@mapNotNull null
-            ReaderBookTocMenuAction.TxtTocRule ->
-                if (book?.isLocal != true || !book.isLocalTxt) return@mapNotNull null
             ReaderBookTocMenuAction.ToggleSplitLongChapter ->
                 if (book?.isLocal != true) return@mapNotNull null
             else -> Unit
