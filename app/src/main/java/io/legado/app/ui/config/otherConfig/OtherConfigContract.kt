@@ -75,6 +75,7 @@ data class OtherConfigMessage(
 sealed interface OtherConfigOverlay {
     data object FilePicker : OtherConfigOverlay
     data object TxtArchiveFilePicker : OtherConfigOverlay
+    data object ConvertToLocalBookFilePicker : OtherConfigOverlay
     data object DirectLinkUpload : OtherConfigOverlay
     data object ClearWebViewConfirmation : OtherConfigOverlay
     data object BatteryOptimizationGuide : OtherConfigOverlay
@@ -94,6 +95,7 @@ sealed interface OtherConfigIntent {
     data class TxtArchiveEnabledChanged(val value: Boolean) : OtherConfigIntent
     data class TxtArchiveTreeUriChanged(val value: String?) : OtherConfigIntent
     data object RequestTxtArchiveDirectory : OtherConfigIntent
+    data object RequestConvertToLocalBookDirectory : OtherConfigIntent
     data class AntiAliasChanged(val value: Boolean) : OtherConfigIntent
     data class ReplaceEnableDefaultChanged(val value: Boolean) : OtherConfigIntent
     data class MediaButtonOnExitChanged(val value: Boolean) : OtherConfigIntent
@@ -132,6 +134,7 @@ sealed interface OtherConfigEffect {
 
     data object OpenSystemDirectory : OtherConfigEffect
     data object OpenTxtArchiveSystemDirectory : OtherConfigEffect
+    data object OpenConvertToLocalBookDirectory : OtherConfigEffect
     data object RestartWebService : OtherConfigEffect
     data object RestartApp : OtherConfigEffect
 }

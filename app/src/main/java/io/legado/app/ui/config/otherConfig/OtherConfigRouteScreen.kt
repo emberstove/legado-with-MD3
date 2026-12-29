@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
@@ -62,11 +63,19 @@ fun OtherConfigRouteScreen(
         }
     }
 
+    val selectConvertToLocalBookDocTree = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let { ConvertToLocalLocationStore.save(it) }
+    }
+
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 OtherConfigEffect.OpenSystemDirectory -> selectDocTree.launch(null)
                 OtherConfigEffect.OpenTxtArchiveSystemDirectory -> selectTxtArchiveDocTree.launch(null)
+                OtherConfigEffect.OpenConvertToLocalBookDirectory ->
+                    selectConvertToLocalBookDocTree.launch(null)
                 OtherConfigEffect.RestartWebService -> {
                     if (WebService.isRun) {
                         WebService.stop(context)
@@ -113,6 +122,15 @@ fun OtherConfigRouteScreen(
         onSelectSysDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestTxtArchiveDirectory)
+        },
+    )
+
+    FilePickerSheet(
+        show = state.activeOverlay == OtherConfigOverlay.ConvertToLocalBookFilePicker,
+        onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
+        onSelectSysDir = {
+            viewModel.onIntent(OtherConfigIntent.DismissOverlay)
+            viewModel.onIntent(OtherConfigIntent.RequestConvertToLocalBookDirectory)
         },
     )
 

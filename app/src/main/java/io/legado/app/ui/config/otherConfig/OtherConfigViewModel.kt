@@ -117,6 +117,8 @@ class OtherConfigViewModel(
                 updateImportBookSetting { it.copy(txtArchiveTreeUri = intent.value) }
             OtherConfigIntent.RequestTxtArchiveDirectory ->
                 _effects.tryEmit(OtherConfigEffect.OpenTxtArchiveSystemDirectory)
+            OtherConfigIntent.RequestConvertToLocalBookDirectory ->
+                _effects.tryEmit(OtherConfigEffect.OpenConvertToLocalBookDirectory)
             is OtherConfigIntent.AntiAliasChanged ->
                 updateOtherSetting { it.copy(antiAlias = intent.value) }
             is OtherConfigIntent.ReplaceEnableDefaultChanged ->
