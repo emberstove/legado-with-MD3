@@ -1155,7 +1155,7 @@
     <string name="cover_rule">封面规则</string>
     <string name="search_via_url">搜索URL</string>
 	<string name="cover_rule_edit">封面规则</string>
-    <string name="cover_rule_summary">进入详情页时使用封面规则重新获取封面</string>
+    <string name="cover_rule_summary">預設書源未找到封面時，改用封面規則獲取</string>
     <string name="scroll_to_dur_source">定位到当前书源</string>
     <string name="sys_tts_config">系统tts设置</string>
     <string name="sys_tts_config_summary">打开系统tts设置界面</string>
@@ -1860,14 +1860,9 @@
     <string name="cover_rule_fields_required">搜索 URL 和封面規則不能為空</string>
     <string name="cover_rule_url_invalid">搜索 URL 無效：需以 http://、https:// 或 data: 開頭</string>
     <string name="cover_rule_syntax_error">封面規則語法有誤：%1$s</string>
-    <string name="cover_rule_invalid">預設封面源無效：%1$s。請到 封面設定 → 封面規則 檢查</string>
-    <string name="cover_rule_load_failed">預設封面源載入失敗：%1$s</string>
-    <string name="default_cover_source">預設封面源</string>
-    <string name="default_cover_source_summary">進入詳情頁時，無封面書籍自動使用所選書源獲取封面</string>
-    <string name="default_cover_source_use_rule">不使用書源（改用封面規則）</string>
-    <string name="default_cover_source_preset">預設：%1$s</string>
-    <string name="default_cover_source_missing">%1$s（已停用或不存在）</string>
-    <string name="default_cover_source_invalid">預設封面源無效：%1$s。請到 封面設置 → 預設封面源 重新選擇</string>
+    <string name="cover_rule_invalid">自動獲取封面設定無效：%1$s。請到 封面設定 → 封面規則 檢查</string>
+    <string name="cover_rule_load_failed">自動獲取封面失敗：%1$s</string>
+    <string name="default_cover_source_invalid">自動獲取封面失敗：%1$s。請檢查預設書源「晋江文学 请使用 3.26 及以上版本」是否已啟用</string>
     <string name="cover_match">封面匹配</string>
     <string name="cover_match_summary">無精確匹配時，按相似度匹配封面候選</string>
     <string name="cover_match_summary_value">閾值 %1$d%% · %2$s</string>
@@ -1883,7 +1878,7 @@
     <string name="cover_match_conflict_require_margin_summary">最高分需領先次高候選至少 5%%，否則視為衝突並提示，不自動採用</string>
     <string name="cover_match_conflict_strict_author">僅書名和作者都達標時採用</string>
     <string name="cover_match_conflict_strict_author_summary">要求作者相似度也達到閾值，否則視為衝突並提示，不自動採用</string>
-    <string name="cover_match_ambiguous">預設封面源匹配到多個相近結果，未自動採用：%1$s（可在「封面換源」中手動選擇）</string>
+    <string name="cover_match_ambiguous">封面匹配到多個相近結果，未自動採用：%1$s（可在「封面換源」中手動選擇）</string>
     <string name="cover_selected_images_count">已選擇 %1$d 張圖片</string>
     <string name="cover_show_shadow">顯示字體陰影</string>
     <string name="cover_show_stroke">顯示字體描邊</string>

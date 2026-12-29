@@ -5,7 +5,7 @@ import java.text.Normalizer
 import kotlin.math.max
 
 /**
- * 默认封面源的候选匹配器（纯 Kotlin，不依赖 Android，便于单测）。
+ * 封面候选匹配器（纯 Kotlin，不依赖 Android，便于单测）。
  *
  * 匹配优先级：
  * 1. 精确匹配（书名 + 作者，其次仅书名），与历史行为完全一致，命中即返回，不经过阈值与冲突策略；

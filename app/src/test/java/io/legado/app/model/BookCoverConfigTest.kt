@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import splitties.init.injectAsAppCtx
 
 /**
- * BookCover 配置读写基线：默认值、归一化、回退默认时清理存储。
+ * BookCover 封面匹配配置读写基线：默认值、归一化、回退默认时清理存储。
  * 仅覆盖纯配置路径，不触发书源搜索与网络。
  */
 @RunWith(RobolectricTestRunner::class)
@@ -27,7 +27,6 @@ class BookCoverConfigTest {
     private companion object {
         // 与 BookCover 内部常量保持一致，用于测试隔离清理。
         const val MATCH_KEY = "legadoCoverMatchConfig"
-        const val SOURCE_KEY = "legadoDefaultCoverSource"
     }
 
     private lateinit var fixture: InMemoryAppDatabaseFixture
@@ -37,13 +36,11 @@ class BookCoverConfigTest {
         RuntimeEnvironment.getApplication().injectAsAppCtx()
         fixture = InMemoryAppDatabaseFixture(RuntimeEnvironment.getApplication())
         CacheManager.delete(MATCH_KEY)
-        CacheManager.delete(SOURCE_KEY)
     }
 
     @After
     fun tearDown() {
         CacheManager.delete(MATCH_KEY)
-        CacheManager.delete(SOURCE_KEY)
         fixture.close()
     }
 
@@ -94,31 +91,5 @@ class BookCoverConfigTest {
         BookCover.saveCoverMatchConfig(BookCover.CoverMatchConfig())
         assertNull(CacheManager.get(MATCH_KEY, onlyDisk = true))
         assertEquals(BookCover.CoverMatchConfig(), BookCover.getCoverMatchConfig())
-    }
-
-    @Test
-    fun `default cover source defaults to preset mode`() {
-        val config = BookCover.getDefaultCoverSource()
-        assertEquals(BookCover.DefaultCoverSource.MODE_PRESET, config.mode)
-        assertEquals("", config.sourceUrl)
-        assertEquals("", config.sourceName)
-    }
-
-    @Test
-    fun `default cover source round trip and reset`() {
-        val source = BookCover.DefaultCoverSource(
-            mode = BookCover.DefaultCoverSource.MODE_SOURCE,
-            sourceUrl = "https://source.example",
-            sourceName = "示例书源",
-        )
-        BookCover.saveDefaultCoverSource(source)
-        assertEquals(source, BookCover.getDefaultCoverSource())
-
-        BookCover.saveDefaultCoverSource(BookCover.DefaultCoverSource())
-        assertNull(CacheManager.get(SOURCE_KEY, onlyDisk = true))
-        assertEquals(
-            BookCover.DefaultCoverSource.MODE_PRESET,
-            BookCover.getDefaultCoverSource().mode,
-        )
     }
 }

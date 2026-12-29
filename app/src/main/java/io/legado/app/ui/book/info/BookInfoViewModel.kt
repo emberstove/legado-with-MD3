@@ -1268,7 +1268,7 @@ class BookInfoViewModel(
         }
     }
 
-    /** 同一本书在本次打开期间只提示一次默认封面源问题，避免重复弹 toast。 */
+    /** 同一本书在本次打开期间只提示一次自动获取封面问题，避免重复弹 toast。 */
     private val coverRulePromptedBooks = mutableSetOf<String>()
 
     private fun upCoverByRule(book: Book) {
@@ -1284,7 +1284,7 @@ class BookInfoViewModel(
                             if (result.fuzzy) {
                                 val top = result.candidates.firstOrNull()
                                 AppLog.put(
-                                    "默认封面源模糊匹配：${book.name} → ${top?.name ?: result.coverUrl}" +
+                                    "自动获取封面宽松匹配：${book.name} → ${top?.name ?: result.coverUrl}" +
                                         "（相似度 ${(result.score * 100).toInt()}%）"
                                 )
                             }
@@ -1294,7 +1294,7 @@ class BookInfoViewModel(
                         }
                         BookCover.CoverSearchResult.Disabled -> Unit
                         BookCover.CoverSearchResult.NotFound ->
-                            AppLog.put("默认封面源未找到匹配封面：${book.name}")
+                            AppLog.put("自动获取封面未找到匹配：${book.name}")
                         is BookCover.CoverSearchResult.Ambiguous -> {
                             val names = result.candidates.take(3).joinToString("、") { candidate ->
                                 if (candidate.author.isNotBlank()) {
@@ -1303,23 +1303,23 @@ class BookInfoViewModel(
                                     candidate.name
                                 }
                             }
-                            AppLog.put("默认封面源匹配到多个相近结果，未自动采用：$names")
+                            AppLog.put("自动获取封面匹配到多个相近结果，未自动采用：$names")
                             coverPrompt = context.getString(R.string.cover_match_ambiguous, names)
                         }
                         is BookCover.CoverSearchResult.Invalid -> {
                             val detail = coverRuleInvalidDetail(result.validation)
-                            AppLog.put("默认封面源无效：$detail")
+                            AppLog.put("自动获取封面无效：$detail")
                             coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
                         }
                         is BookCover.CoverSearchResult.InvalidSource -> {
-                            AppLog.put("默认封面源无效：${result.reason}")
+                            AppLog.put("自动获取封面无效：${result.reason}")
                             coverPrompt = context.getString(
                                 R.string.default_cover_source_invalid,
                                 result.reason
                             )
                         }
                         is BookCover.CoverSearchResult.Failed -> {
-                            AppLog.put("默认封面源加载失败：${result.reason}")
+                            AppLog.put("自动获取封面加载失败：${result.reason}")
                             coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)
                         }
                     }

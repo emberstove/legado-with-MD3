@@ -108,16 +108,6 @@ fun CoverConfigScreen(
                     )
                 }
 
-                SearchableSetting("cover.default_cover_source") {
-                    ClickableSettingItem(
-                        title = stringResource(R.string.default_cover_source),
-                        description = state.defaultCoverSource.displayLabel.ifBlank {
-                            stringResource(R.string.default_cover_source_summary)
-                        },
-                        onClick = { onIntent(CoverConfigIntent.ShowSheet(CoverConfigSheet.Source)) }
-                    )
-                }
-
                 SearchableSetting("cover.cover_match") {
                     val match = state.match
                     val strategyLabel = stringResource(
@@ -396,13 +386,6 @@ fun CoverConfigScreen(
             }
         }
     }
-
-    CoverSourceConfigSheet(
-        show = state.activeSheet == CoverConfigSheet.Source,
-        state = state.defaultCoverSource,
-        onIntent = onIntent,
-        onDismissRequest = { onIntent(CoverConfigIntent.DismissSheet) },
-    )
 
     CoverRuleConfigSheet(
         show = state.activeSheet == CoverConfigSheet.Rule,

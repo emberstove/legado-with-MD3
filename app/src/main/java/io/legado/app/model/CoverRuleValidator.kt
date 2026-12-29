@@ -7,7 +7,7 @@ import org.mozilla.javascript.EvaluatorException
 import org.mozilla.javascript.Parser
 
 /**
- * 默认封面源（封面规则）的静态校验。
+ * 封面规则的静态校验。
  *
  * 保存前与运行前各校验一次：只做格式/语法检查，不联网、不执行脚本。
  * JS 片段的切分口径与 [io.legado.app.model.analyzeRule.AnalyzeRule] 一致

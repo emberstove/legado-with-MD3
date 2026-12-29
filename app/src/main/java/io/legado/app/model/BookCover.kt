@@ -57,11 +57,10 @@ import kotlin.random.Random
 object BookCover : KoinComponent {
 
     private const val coverRuleConfigKey = "legadoCoverRuleConfig"
-    private const val defaultCoverSourceKey = "legadoDefaultCoverSource"
     private const val coverMatchConfigKey = "legadoCoverMatchConfig"
     const val configFileName = "coverRule.json"
 
-    /** 未设置默认封面源时使用的预设书源名称。 */
+    /** 无封面书籍自动获取封面时固定使用的预设书源名称。 */
     const val presetDefaultCoverSourceName = "晋江文学 请使用 3.26 及以上版本"
     private const val sourceSearchTimeoutMs = 20_000L
 
@@ -274,7 +273,7 @@ object BookCover : KoinComponent {
         val authorScore: Float?,
     )
 
-    /** 默认封面源的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配 / 多候选冲突”。 */
+    /** 无封面书籍自动取封面的结果，供调用方区分“配置无效 / 加载失败 / 未匹配 / 多候选冲突”。 */
     sealed interface CoverSearchResult {
         data class Found(
             val coverUrl: String,
@@ -321,67 +320,27 @@ object BookCover : KoinComponent {
     }
 
     /**
-     * 默认封面源配置。
-     * - [MODE_PRESET]：使用预设书源（[presetDefaultCoverSourceName]）
-     * - [MODE_SOURCE]：使用用户选定的书源（[sourceUrl] / [sourceName]）
-     * - [MODE_RULE]：不使用书源，回退到「封面规则」（搜索 URL + JS 规则）
+     * 无封面书籍自动取封面：优先使用预设书源搜索，并按「封面匹配」设置做精确/宽松匹配；
+     * 预设书源不可用、未匹配或搜索失败时，若封面规则已启用则回退到封面规则。
      */
-    @Keep
-    data class DefaultCoverSource(
-        val mode: String = MODE_PRESET,
-        val sourceUrl: String = "",
-        val sourceName: String = "",
-    ) {
-        companion object {
-            const val MODE_PRESET = "preset"
-            const val MODE_SOURCE = "source"
-            const val MODE_RULE = "rule"
-        }
-    }
-
-    fun getDefaultCoverSource(): DefaultCoverSource {
-        return GSON.fromJsonObject<DefaultCoverSource>(CacheManager.get(defaultCoverSourceKey))
-            .getOrNull() ?: DefaultCoverSource()
-    }
-
-    fun saveDefaultCoverSource(config: DefaultCoverSource) {
-        if (config == DefaultCoverSource()) {
-            delDefaultCoverSource()
-        } else {
-            CacheManager.put(defaultCoverSourceKey, GSON.toJson(config))
-        }
-    }
-
-    fun delDefaultCoverSource() {
-        CacheManager.delete(defaultCoverSourceKey)
-    }
-
     suspend fun searchCover(book: Book): CoverSearchResult {
-        val config = getDefaultCoverSource()
-        return if (config.mode == DefaultCoverSource.MODE_RULE) {
-            searchCoverByRule(book)
-        } else {
-            searchCoverByBookSource(book, config)
+        val result = searchCoverByBookSource(book)
+        return when (result) {
+            is CoverSearchResult.InvalidSource,
+            CoverSearchResult.NotFound,
+            is CoverSearchResult.Failed -> {
+                val fallback = searchCoverByRule(book)
+                if (fallback is CoverSearchResult.Found) fallback else result
+            }
+            else -> result
         }
     }
 
-    private suspend fun searchCoverByBookSource(
-        book: Book,
-        config: DefaultCoverSource,
-    ): CoverSearchResult {
-        val presetMode = config.mode != DefaultCoverSource.MODE_SOURCE
+    private suspend fun searchCoverByBookSource(book: Book): CoverSearchResult {
         val source = withContext(Dispatchers.IO) {
-            if (presetMode) {
-                bookSourceDao.getBookSourceByName(presetDefaultCoverSourceName)
-            } else {
-                bookSourceDao.getBookSource(config.sourceUrl)
-            }
+            bookSourceDao.getBookSourceByName(presetDefaultCoverSourceName)
         }
-        val displayName = if (presetMode) {
-            presetDefaultCoverSourceName
-        } else {
-            config.sourceName.ifBlank { config.sourceUrl }
-        }
+        val displayName = presetDefaultCoverSourceName
         if (source == null) {
             return CoverSearchResult.InvalidSource("书源「$displayName」不存在或已被删除")
         }
@@ -445,6 +404,7 @@ object BookCover : KoinComponent {
         authorScore = authorScore?.toFloat(),
     )
 
+    /** 封面规则（搜索 URL + JS 规则）取封面，作为预设书源取封面失败时的兜底。 */
     private suspend fun searchCoverByRule(book: Book): CoverSearchResult {
         val config = getCoverRule()
         if (!config.enable) return CoverSearchResult.Disabled
