@@ -48,6 +48,7 @@ internal fun FloatingIconRow(
         state.isLocalBook,
         state.isLocalTxt,
         state.bookSource,
+        state.chapterPayable,
         state.isReadAloudRunning,
         state.isAutoPage,
         state.translationMode,

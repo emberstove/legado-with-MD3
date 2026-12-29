@@ -2608,6 +2608,10 @@
     <string name="title_bar_action_buttons">配置顶部按钮</string>
     <string name="only_online_books">仅在线书籍</string>
     <string name="only_local_books">仅本地书籍</string>
+    <string name="only_online_books_with_login">仅在线书籍，且书源有登录地址</string>
+    <string name="only_online_books_with_custom_button">仅在线书籍，且书源开启自定义按钮</string>
+    <string name="only_payable_chapters">仅书源支持付费的未购章节</string>
+    <string name="title_bar_action_config_hint">最多显示 %1$d 个启用的按钮（按列表顺序），且仅对当前书籍适用的按钮才会显示</string>
     <string name="title_bar_icon_position">浮动图标位置</string>
     <string name="title_bar_icon_transparency">浮动图标透明度</string>
     <string name="title_bar_icon_transparency_summary">数值越大图标越淡，0% 为完全不透明</string>

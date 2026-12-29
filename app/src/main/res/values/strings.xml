@@ -2632,6 +2632,10 @@
     <string name="title_bar_action_buttons">Configure Top Buttons</string>
     <string name="only_online_books">Online books only</string>
     <string name="only_local_books">Local books only</string>
+    <string name="only_online_books_with_login">Online books only, on sources with a login URL</string>
+    <string name="only_online_books_with_custom_button">Online books only, on sources with custom button enabled</string>
+    <string name="only_payable_chapters">Unpaid VIP chapters on sources with pay action</string>
+    <string name="title_bar_action_config_hint">Up to %1$d enabled buttons are shown (in list order), and only when applicable to the current book</string>
     <string name="title_bar_icon_position">Floating icon position</string>
     <string name="title_bar_icon_transparency">Floating icon transparency</string>
     <string name="title_bar_icon_transparency_summary">Higher values make icons fainter; 0% is fully opaque</string>

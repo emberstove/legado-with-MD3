@@ -12,14 +12,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.ui.book.read.ConfigUpdate
+import io.legado.app.ui.book.read.MAX_TITLE_BAR_ACTIONS
 import io.legado.app.ui.book.read.ReadBookButtonConfigItem
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.readMenuActionScopeLabelRes
 import io.legado.app.ui.book.read.readMenuButtonInfos
 import io.legado.app.ui.book.read.topBarActionButtonInfos
+import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.ConfigListEntry
 import io.legado.app.ui.widget.components.ReorderableConfigList
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.legado.app.ui.widget.components.text.AppText
 
 @Composable
 fun FloatingBarIconConfigSheet(
@@ -56,6 +59,7 @@ fun TitleBarActionConfigSheet(
         title = stringResource(R.string.title_bar_action_buttons),
         items = items,
         customIcons = customIcons,
+        hint = stringResource(R.string.title_bar_action_config_hint, MAX_TITLE_BAR_ACTIONS),
         onDismissRequest = onDismissRequest,
         onSaved = { onIntent(ReadBookIntent.SaveTitleBarActionConfig(it)) },
         onSelectIcon = { id -> onIntent(ReadBookIntent.OpenTitleBarCustomIconPicker(id)) },
@@ -97,6 +101,7 @@ private fun ButtonIconConfigSheet(
     onSaved: (List<ReadBookButtonConfigItem>) -> Unit,
     onSelectIcon: (String) -> Unit,
     onClearIcon: (String) -> Unit,
+    hint: String? = null,
 ) {
     val context = LocalContext.current
     val entries = remember(items) { buildButtonIconEntries(items, context) }
@@ -111,6 +116,14 @@ private fun ButtonIconConfigSheet(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
+            if (!hint.isNullOrBlank()) {
+                AppText(
+                    text = hint,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = LegadoTheme.typography.labelSmall,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             ReorderableConfigList(
                 initialEntries = entries,
                 customIcons = customIcons,

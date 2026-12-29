@@ -118,10 +118,14 @@ internal fun isReadMenuActionApplicable(id: String, state: ReadBookUiState): Boo
 /**
  * 配置页里给按钮标注的适用范围文案资源；返回 null 表示所有书都适用。
  * 标注只是提示——配置仍然只存一份，靠 [isReadMenuActionApplicable] 决定实际显隐。
+ * 条件较严格的按钮（登录/自定义按钮/付费）要写清附加条件，避免设置了却看不到时误以为失效。
  */
 internal fun readMenuActionScopeLabelRes(id: String): Int? = when (id) {
-    "source_custom_button", "change_source", "refresh", "download" -> R.string.only_online_books
-    "source_login", "source_pay", "edit_source", "disable_source" -> R.string.only_online_books
+    "change_source", "refresh", "download", "edit_source", "disable_source" ->
+        R.string.only_online_books
+    "source_login" -> R.string.only_online_books_with_login
+    "source_custom_button" -> R.string.only_online_books_with_custom_button
+    "source_pay" -> R.string.only_payable_chapters
     "toc_rule", "charset" -> R.string.only_local_books
     else -> null
 }

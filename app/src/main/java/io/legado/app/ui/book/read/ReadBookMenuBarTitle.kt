@@ -942,6 +942,7 @@ private fun RowScope.TitleBarActionButtons(
         state.isLocalBook,
         state.isLocalTxt,
         state.bookSource,
+        state.chapterPayable,
         state.isReadAloudRunning,
         state.isAutoPage,
         state.translationMode,

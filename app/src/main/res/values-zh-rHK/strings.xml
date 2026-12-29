@@ -2539,6 +2539,10 @@
     <string name="title_bar_action_buttons">配置頂部按鈕</string>
     <string name="only_online_books">僅線上書籍</string>
     <string name="only_local_books">僅本機書籍</string>
+    <string name="only_online_books_with_login">僅線上書籍，且書源有登入網址</string>
+    <string name="only_online_books_with_custom_button">僅線上書籍，且書源開啟自訂按鈕</string>
+    <string name="only_payable_chapters">僅書源支援付費的未購章節</string>
+    <string name="title_bar_action_config_hint">最多顯示 %1$d 個啟用的按鈕（按清單順序），且僅對目前書籍適用的按鈕才會顯示</string>
     <string name="title_bar_icons">標題欄圖標</string>
     <string name="title_bar_layout">標題欄佈局</string>
     <string name="title_bar_mode">選單中的標題模式</string>
