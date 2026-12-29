@@ -1359,10 +1359,16 @@ fun rememberConvertToLocalLocation(): ConvertToLocalLocationState {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) ConvertToLocalLocationStore.save(uri)
     }
-    val customName = dirUri?.let { ConvertToLocalLocationStore.displayName(it) }
+    val usable = dirUri?.let { ConvertToLocalLocationStore.isUsable(it) } == true
+    val customName = dirUri?.takeIf { usable }?.let { ConvertToLocalLocationStore.displayName(it) }
+    val label = when {
+        usable -> customName ?: stringResource(R.string.convert_to_local_book_location_default)
+        dirUri != null -> stringResource(R.string.convert_to_local_book_location_expired)
+        else -> stringResource(R.string.convert_to_local_book_location_default)
+    }
     return ConvertToLocalLocationState(
-        label = customName ?: stringResource(R.string.convert_to_local_book_location_default),
-        isCustom = customName != null,
+        label = label,
+        isCustom = dirUri != null,
         onPick = { launcher.launch(dirUri?.toUri()) },
         onReset = { ConvertToLocalLocationStore.clear() },
     )

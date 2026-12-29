@@ -1977,6 +1977,10 @@
     <string name="convert_to_local_book_location_default">In-app (default)</string>
     <string name="convert_to_local_book_location_reset">Use default</string>
     <string name="convert_to_local_book_location_unwritable">The selected save location is not writable; choose another folder or use the default</string>
+    <string name="convert_to_local_book_location_setting_title">Save location for local book conversion</string>
+    <string name="convert_to_local_book_location_setting_message">Choose once; all future conversions reuse this folder.</string>
+    <string name="convert_to_local_book_location_change">Change folder</string>
+    <string name="convert_to_local_book_location_expired">Permission expired, please choose again</string>
     <string name="select_toc_rule">Select Chapter Rule</string>
     <string name="select_rule_to_preview_chapters">Select rule to preview chapter list</string>
     <string name="chapter_count_format">%d chapters</string>
