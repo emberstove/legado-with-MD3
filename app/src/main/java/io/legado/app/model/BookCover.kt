@@ -20,10 +20,8 @@ import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
 import io.legado.app.R
 import io.legado.app.constant.AppPattern
-import io.legado.app.data.dao.BookSourceDao
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.Book
-import io.legado.app.data.entities.BookSource
 import io.legado.app.domain.gateway.AppShellSettingsGateway
 import io.legado.app.domain.gateway.CoverSettingsGateway
 import io.legado.app.domain.gateway.MangaSettingsGateway
@@ -32,21 +30,12 @@ import io.legado.app.help.DefaultData
 import io.legado.app.help.glide.BlurTransformation
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.help.glide.OkHttpModelLoader
-import io.legado.app.model.analyzeRule.AnalyzeRule
-import io.legado.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
-import io.legado.app.model.analyzeRule.AnalyzeUrl
-import io.legado.app.model.webBook.WebBook
 import io.legado.app.domain.usecase.CoverAlbumUseCase
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.isNightMode
 import io.legado.app.utils.sysConfiguration
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import splitties.init.appCtx
@@ -60,15 +49,10 @@ object BookCover : KoinComponent {
     private const val coverMatchConfigKey = "legadoCoverMatchConfig"
     const val configFileName = "coverRule.json"
 
-    /** 无封面书籍自动获取封面时固定使用的预设书源名称。 */
-    const val presetDefaultCoverSourceName = "晋江文学 请使用 3.26 及以上版本"
-    private const val sourceSearchTimeoutMs = 20_000L
-
     private val coverAlbumUseCase: CoverAlbumUseCase by inject()
     private val shellSettingsGateway: AppShellSettingsGateway by inject()
     private val coverSettingsGateway: CoverSettingsGateway by inject()
     private val mangaSettingsGateway: MangaSettingsGateway by inject()
-    private val bookSourceDao: BookSourceDao by inject()
 
     private val isNightTheme: Boolean
         get() = when (shellSettingsGateway.currentSettings.themeMode) {
@@ -263,32 +247,6 @@ object BookCover : KoinComponent {
             .getOrNull()
     }
 
-    /** 封面候选（按相似度从高到低）。 */
-    data class CoverCandidate(
-        val name: String,
-        val author: String,
-        val coverUrl: String,
-        val score: Float,
-        val titleScore: Float,
-        val authorScore: Float?,
-    )
-
-    /** 无封面书籍自动取封面的结果，供调用方区分“配置无效 / 加载失败 / 未匹配 / 多候选冲突”。 */
-    sealed interface CoverSearchResult {
-        data class Found(
-            val coverUrl: String,
-            val score: Float = 1f,
-            val fuzzy: Boolean = false,
-            val candidates: List<CoverCandidate> = emptyList(),
-        ) : CoverSearchResult
-        data object Disabled : CoverSearchResult
-        data class Invalid(val validation: CoverRuleValidator.Result) : CoverSearchResult
-        data class InvalidSource(val reason: String) : CoverSearchResult
-        data object NotFound : CoverSearchResult
-        data class Ambiguous(val candidates: List<CoverCandidate>) : CoverSearchResult
-        data class Failed(val reason: String) : CoverSearchResult
-    }
-
     /**
      * 封面匹配配置。
      * - [enabled]：无精确匹配时是否启用模糊匹配
@@ -316,125 +274,6 @@ object BookCover : KoinComponent {
             CacheManager.delete(coverMatchConfigKey)
         } else {
             CacheManager.put(coverMatchConfigKey, GSON.toJson(normalized))
-        }
-    }
-
-    /**
-     * 无封面书籍自动取封面：优先使用预设书源搜索，并按「封面匹配」设置做精确/宽松匹配；
-     * 预设书源不可用、未匹配或搜索失败时，若封面规则已启用则回退到封面规则。
-     */
-    suspend fun searchCover(book: Book): CoverSearchResult {
-        val result = searchCoverByBookSource(book)
-        return when (result) {
-            is CoverSearchResult.InvalidSource,
-            CoverSearchResult.NotFound,
-            is CoverSearchResult.Failed -> {
-                val fallback = searchCoverByRule(book)
-                if (fallback is CoverSearchResult.Found) fallback else result
-            }
-            else -> result
-        }
-    }
-
-    private suspend fun searchCoverByBookSource(book: Book): CoverSearchResult {
-        val source = withContext(Dispatchers.IO) {
-            bookSourceDao.getBookSourceByName(presetDefaultCoverSourceName)
-        }
-        val displayName = presetDefaultCoverSourceName
-        if (source == null) {
-            return CoverSearchResult.InvalidSource("书源「$displayName」不存在或已被删除")
-        }
-        if (!source.enabled) {
-            return CoverSearchResult.InvalidSource("书源「${source.bookSourceName}」已被禁用")
-        }
-        if (source.getSearchRule().coverUrl.isNullOrBlank()) {
-            return CoverSearchResult.InvalidSource("书源「${source.bookSourceName}」的搜索规则没有封面字段")
-        }
-        val searchBooks = try {
-            withTimeoutOrNull(sourceSearchTimeoutMs) {
-                WebBook.searchBookAwait(source, book.name)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            return CoverSearchResult.Failed(e.localizedMessage ?: e.javaClass.simpleName)
-        }
-        if (searchBooks == null) {
-            return CoverSearchResult.Failed("搜索超时")
-        }
-        val matchConfig = getCoverMatchConfig()
-        val matchResult = CoverSourceMatcher.match(
-            bookName = book.name,
-            bookAuthor = book.author,
-            candidates = searchBooks.map {
-                CoverSourceMatcher.RawCandidate(
-                    name = it.name,
-                    author = it.author,
-                    coverUrl = it.coverUrl.orEmpty(),
-                )
-            },
-            options = CoverSourceMatcher.Options(
-                fuzzyEnabled = matchConfig.enabled,
-                threshold = matchConfig.threshold,
-                conflictStrategy = CoverSourceMatcher.ConflictStrategy.fromKey(
-                    matchConfig.conflictStrategy
-                ),
-            ),
-        )
-        return when (matchResult) {
-            is CoverSourceMatcher.Result.Matched -> CoverSearchResult.Found(
-                coverUrl = matchResult.candidate.coverUrl,
-                score = matchResult.candidate.score.toFloat(),
-                fuzzy = matchResult.fuzzy,
-                candidates = matchResult.candidates.map { it.toCoverCandidate() },
-            )
-            is CoverSourceMatcher.Result.Ambiguous -> CoverSearchResult.Ambiguous(
-                candidates = matchResult.candidates.map { it.toCoverCandidate() },
-            )
-            CoverSourceMatcher.Result.NotFound -> CoverSearchResult.NotFound
-        }
-    }
-
-    private fun CoverSourceMatcher.Candidate.toCoverCandidate() = CoverCandidate(
-        name = name,
-        author = author,
-        coverUrl = coverUrl,
-        score = score.toFloat(),
-        titleScore = titleScore.toFloat(),
-        authorScore = authorScore?.toFloat(),
-    )
-
-    /** 封面规则（搜索 URL + JS 规则）取封面，作为预设书源取封面失败时的兜底。 */
-    private suspend fun searchCoverByRule(book: Book): CoverSearchResult {
-        val config = getCoverRule()
-        if (!config.enable) return CoverSearchResult.Disabled
-        val validation = CoverRuleValidator.validate(config.searchUrl, config.coverRule)
-        if (validation != CoverRuleValidator.Result.Valid) {
-            return CoverSearchResult.Invalid(validation)
-        }
-        val coverUrl = try {
-            val analyzeUrl = AnalyzeUrl(
-                config.searchUrl,
-                book.name,
-                source = config,
-                coroutineContext = currentCoroutineContext(),
-                hasLoginHeader = false
-            )
-            val res = analyzeUrl.getStrResponseAwait()
-            val analyzeRule = AnalyzeRule(book)
-            analyzeRule.setCoroutineContext(currentCoroutineContext())
-            analyzeRule.setContent(res.body)
-            analyzeRule.setRedirectUrl(res.url)
-            analyzeRule.getString(config.coverRule, isUrl = true).trim()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            return CoverSearchResult.Failed(e.localizedMessage ?: e.javaClass.simpleName)
-        }
-        return if (coverUrl.isBlank()) {
-            CoverSearchResult.NotFound
-        } else {
-            CoverSearchResult.Found(coverUrl)
         }
     }
 

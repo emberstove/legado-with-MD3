@@ -1434,13 +1434,10 @@
     <string name="cover_rule">Cover Rules</string>
     <string name="search_via_url">Search via URL</string>
 	<string name="cover_rule_edit">Cover Rules</string>
-    <string name="cover_rule_summary">Use the cover rule as a fallback when the preset source finds no cover</string>
+    <string name="cover_rule_summary">Extract covers using the search URL and cover rule</string>
     <string name="cover_rule_fields_required">Search URL and cover rule cannot be empty</string>
     <string name="cover_rule_url_invalid">Invalid search URL: must start with http://, https:// or data:</string>
     <string name="cover_rule_syntax_error">Cover rule syntax error: %1$s</string>
-    <string name="cover_rule_invalid">Auto cover config is invalid: %1$s. Check Cover settings → Cover Rules</string>
-    <string name="cover_rule_load_failed">Failed to fetch cover automatically: %1$s</string>
-    <string name="default_cover_source_invalid">Failed to fetch cover automatically: %1$s. Check whether the preset source "晋江文学 请使用 3.26 及以上版本" is enabled</string>
     <string name="cover_match">Cover matching</string>
     <string name="cover_match_summary">Match cover candidates by similarity when no exact match exists</string>
     <string name="cover_match_summary_value">Threshold %1$d%% · %2$s</string>
@@ -1456,7 +1453,6 @@
     <string name="cover_match_conflict_require_margin_summary">The top score must lead the runner-up by at least 5%%; otherwise it is treated as a conflict and not applied automatically</string>
     <string name="cover_match_conflict_strict_author">Only when title and author both pass</string>
     <string name="cover_match_conflict_strict_author_summary">The author similarity must also reach the threshold; otherwise it is treated as a conflict and not applied automatically</string>
-    <string name="cover_match_ambiguous">Cover matching found multiple close results and did not apply one automatically: %1$s (choose manually in Change cover source)</string>
     <string name="cover_selected_images_count">%1$d images selected</string>
     <string name="scroll_to_dur_source">Navigate to the current book source</string>
     <string name="sys_tts_config">System tts Settings</string>

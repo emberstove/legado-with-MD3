@@ -67,8 +67,6 @@ import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.webdav.ObjectNotFoundException
 import io.legado.app.model.AudioPlay
-import io.legado.app.model.BookCover
-import io.legado.app.model.CoverRuleValidator
 import io.legado.app.model.ReadBook
 import io.legado.app.model.SourceCallBack
 import io.legado.app.model.analyzeRule.AnalyzeUrl
@@ -1246,7 +1244,6 @@ class BookInfoViewModel(
         loadBookKnowledge(book.bookUrl)
         loadBookEvents(book.bookUrl)
         refreshMeta(book)
-        upCoverByRule(book)
         // 副本统计与书籍加载无关，异步跑即可；爬取路径会在拿到更可信的身份后再重算一次
         viewModelScope.launch { refreshShelfDuplicates(book) }
         if (book.tocUrl.isEmpty() && !book.isLocal) {
@@ -1268,85 +1265,6 @@ class BookInfoViewModel(
         }
     }
 
-    /** 同一本书在本次打开期间只提示一次自动获取封面问题，避免重复弹 toast。 */
-    private val coverRulePromptedBooks = mutableSetOf<String>()
-
-    private fun upCoverByRule(book: Book) {
-        execute {
-            var coverPrompt: String? = null
-            if (book.coverUrl.isNullOrBlank() && book.customCoverUrl.isNullOrBlank()) {
-                val result = BookCover.searchCover(book)
-                // 搜索期间书源信息可能已补上封面，或用户已手动换封面，此时不再覆盖也不提示
-                if (book.coverUrl.isNullOrBlank() && book.customCoverUrl.isNullOrBlank()) {
-                    when (result) {
-                        is BookCover.CoverSearchResult.Found -> {
-                            book.customCoverUrl = result.coverUrl
-                            if (result.fuzzy) {
-                                val top = result.candidates.firstOrNull()
-                                AppLog.put(
-                                    "自动获取封面宽松匹配：${book.name} → ${top?.name ?: result.coverUrl}" +
-                                        "（相似度 ${(result.score * 100).toInt()}%）"
-                                )
-                            }
-                            if (inBookshelf) {
-                                saveBook(book)
-                            }
-                        }
-                        BookCover.CoverSearchResult.Disabled -> Unit
-                        BookCover.CoverSearchResult.NotFound ->
-                            AppLog.put("自动获取封面未找到匹配：${book.name}")
-                        is BookCover.CoverSearchResult.Ambiguous -> {
-                            val names = result.candidates.take(3).joinToString("、") { candidate ->
-                                if (candidate.author.isNotBlank()) {
-                                    "${candidate.name}（${candidate.author}）"
-                                } else {
-                                    candidate.name
-                                }
-                            }
-                            AppLog.put("自动获取封面匹配到多个相近结果，未自动采用：$names")
-                            coverPrompt = context.getString(R.string.cover_match_ambiguous, names)
-                        }
-                        is BookCover.CoverSearchResult.Invalid -> {
-                            val detail = coverRuleInvalidDetail(result.validation)
-                            AppLog.put("自动获取封面无效：$detail")
-                            coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
-                        }
-                        is BookCover.CoverSearchResult.InvalidSource -> {
-                            AppLog.put("自动获取封面无效：${result.reason}")
-                            coverPrompt = context.getString(
-                                R.string.default_cover_source_invalid,
-                                result.reason
-                            )
-                        }
-                        is BookCover.CoverSearchResult.Failed -> {
-                            AppLog.put("自动获取封面加载失败：${result.reason}")
-                            coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)
-                        }
-                    }
-                }
-            }
-            book to coverPrompt
-        }.onSuccess { (book, coverPrompt) ->
-            if (currentBook?.bookUrl == book.bookUrl) {
-                currentBook = book
-                syncUiState()
-                if (coverPrompt != null && coverRulePromptedBooks.add(book.bookUrl)) {
-                    showMessage(coverPrompt)
-                }
-            }
-        }
-    }
-
-    private fun coverRuleInvalidDetail(validation: CoverRuleValidator.Result): String =
-        when (validation) {
-            CoverRuleValidator.Result.BlankFields ->
-                context.getString(R.string.cover_rule_fields_required)
-            CoverRuleValidator.Result.InvalidSearchUrl ->
-                context.getString(R.string.cover_rule_url_invalid)
-            is CoverRuleValidator.Result.InvalidScript ->
-                context.getString(R.string.cover_rule_syntax_error, validation.detail)
-            CoverRuleValidator.Result.Valid -> ""
-        }
 
     private fun refreshMeta(book: Book) {
         execute {
