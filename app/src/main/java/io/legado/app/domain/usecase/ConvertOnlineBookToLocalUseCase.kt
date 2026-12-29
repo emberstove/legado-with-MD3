@@ -8,22 +8,32 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.BookSourceRepository
 import io.legado.app.domain.gateway.BookExportSettingsGateway
+import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.MixedContentSegments
 import io.legado.app.help.book.isLocal
+import io.legado.app.model.CacheBook
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
+import io.legado.app.utils.mapAsync
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectIndexed
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import splitties.init.appCtx
 import java.io.File
 import java.nio.charset.Charset
 import kotlin.coroutines.coroutineContext
+
+/** 与一键缓存的 CacheBookModel.DOWNLOAD_TIMEOUT_MS 对齐，避免单章卡死拖住整本转换。 */
+private const val CONVERT_CHAPTER_TIMEOUT_MS = 120_000L
 
 /**
  * 把在线书一键转成书架里的本地 TXT：
@@ -39,6 +49,7 @@ class ConvertOnlineBookToLocalUseCase(
     private val deleteBooksUseCase: DeleteBooksUseCase,
     private val bookExportSettingsGateway: BookExportSettingsGateway,
     private val otherSettingsGateway: OtherSettingsGateway,
+    private val downloadCacheSettingsGateway: DownloadCacheSettingsGateway,
 ) {
     private val mutex = Mutex()
 
@@ -73,19 +84,42 @@ class ConvertOnlineBookToLocalUseCase(
                     .take(120)
                 tempFile = File(dir, "$safeName.txt")
 
+                // 与一键缓存共用并发上限与单章超时策略：并发抓正文、按目录顺序写盘。
+                val concurrency = downloadCacheSettingsGateway.currentSettings
+                    .cacheBookThreadCount.coerceIn(1, CacheBook.maxDownloadConcurrency)
                 tempFile.bufferedWriter(charset).use { bw ->
-                    chapters.forEachIndexed { index, chapter ->
-                        coroutineContext.ensureActive()
+                    flow {
+                        chapters.forEach { emit(it) }
+                    }.mapAsync(concurrency) { chapter ->
                         val cached = BookHelp.getContent(book, chapter)
-                        val raw = if (!cached.isNullOrEmpty()) {
+                        if (!cached.isNullOrEmpty()) {
                             cached
                         } else {
-                            WebBook.getContentAwait(source, book, chapter)
+                            try {
+                                withTimeout(CONVERT_CHAPTER_TIMEOUT_MS) {
+                                    WebBook.getChapterContentResult(
+                                        bookSource = source,
+                                        book = book,
+                                        bookChapter = chapter,
+                                        maxAttempts = 1,
+                                    ).content
+                                }
+                            } catch (e: TimeoutCancellationException) {
+                                throw IllegalStateException(
+                                    appCtx.getString(
+                                        R.string.convert_to_local_book_chapter_timeout,
+                                        chapter.title,
+                                    ),
+                                    e,
+                                )
+                            }
                         }
+                    }.collectIndexed { index, raw ->
+                        coroutineContext.ensureActive()
                         val plain = MixedContentSegments.toPlainText(
                             contentProcessor.getContent(
                                 book = book,
-                                chapter = chapter,
+                                chapter = chapters[index],
                                 content = raw,
                                 includeTitle = true,
                                 useReplace = useReplace,

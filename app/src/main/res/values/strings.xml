@@ -1972,6 +1972,7 @@
     <string name="convert_to_local_book_no_source">Book source not found; cannot fetch text</string>
     <string name="convert_to_local_book_no_chapters">Empty contents; cannot convert</string>
     <string name="convert_to_local_book_no_content">No text generated; cannot convert</string>
+    <string name="convert_to_local_book_chapter_timeout">Timed out fetching %1$s</string>
     <string name="select_toc_rule">Select Chapter Rule</string>
     <string name="select_rule_to_preview_chapters">Select rule to preview chapter list</string>
     <string name="chapter_count_format">%d chapters</string>
