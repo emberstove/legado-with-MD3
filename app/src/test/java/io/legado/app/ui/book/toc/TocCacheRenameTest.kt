@@ -55,14 +55,20 @@ class TocCacheRenameTest {
                 db.bookDao.insert(before)
                 db.bookChapterDao.insert(first)
                 BookHelp.getChapterContentFile(before, first).apply { parentFile!!.mkdirs(); writeText("Offline") }
+                val bookRepository = BookRepository(db.bookDao, db.bookChapterDao, db)
+                val bookSourceRepository = BookSourceRepository(db.bookSourceDao)
+                val otherSettingsGateway = OtherSettingsRepository()
                 val model = TocViewModel(
                     app, SavedStateHandle(mapOf("bookUrl" to before.bookUrl)),
                     CacheBookChaptersUseCase(CacheBookDownloadRepository(db.bookDao)),
-                    BookRepository(db.bookDao, db.bookChapterDao, db),
-                    BookSourceRepository(db.bookSourceDao), BookmarkRepository(db.bookmarkDao),
+                    bookRepository,
+                    bookSourceRepository, BookmarkRepository(db.bookmarkDao),
                     BookMarkingRepository(db.bookMarkingDao),
                     ReadSettingsRepository(SettingsRepository(), MutableStateFlow(emptyPreferences())),
-                    OtherSettingsRepository(),
+                    otherSettingsGateway,
+                    createConvertOnlineBookToLocalUseCase(
+                        db, bookRepository, bookSourceRepository, otherSettingsGateway,
+                    ),
                 )
                 store.put("toc", model)
                 // Observe the real eager cache owner without activating unrelated title/audio flows.

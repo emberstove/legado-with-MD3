@@ -1,6 +1,6 @@
 package io.legado.app.model
 
-import io.legado.app.constant.AppPattern
+import io.legado.app.utils.cleanAuthorName
 import java.text.Normalizer
 import kotlin.math.max
 
@@ -102,12 +102,12 @@ object CoverSourceMatcher {
         }
         if (usable.isEmpty()) return Result.NotFound
 
-        val targetAuthor = bookAuthor.replace(AppPattern.authorRegex, "").trim()
+        val targetAuthor = bookAuthor.cleanAuthorName()
 
         // 1) 精确匹配：保持原有顺序与判定口径（先书名+作者，再仅书名），命中即返回。
         val exactBothIndex = usable.indexOfFirst {
             it.name == bookName &&
-                it.author.replace(AppPattern.authorRegex, "").trim() == targetAuthor
+                it.author.cleanAuthorName() == targetAuthor
         }
         val exactTitleIndex = if (exactBothIndex >= 0) {
             exactBothIndex
@@ -227,7 +227,7 @@ object CoverSourceMatcher {
 
     /** 作者归一化：沿用 authorRegex 去“作者：/著”，再全角转半角、小写、去标点空白。 */
     internal fun normalizeAuthor(author: String): String {
-        val cleaned = author.replace(AppPattern.authorRegex, "")
+        val cleaned = author.cleanAuthorName()
         val nfkc = Normalizer.normalize(cleaned, Normalizer.Form.NFKC).lowercase()
         return symbolRegex.replace(nfkc, "")
     }

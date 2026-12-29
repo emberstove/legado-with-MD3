@@ -299,13 +299,25 @@ object Restore : KoinComponent {
         if (BackupConfig.dbIsNotIgnored("readRecord")) {
             appDb.withTransaction {
                 fileToListT<ReadRecord>(path, "readRecord.json")?.forEach { readRecord ->
-                    try { restoreReadRecord(readRecord) } catch (_: SQLiteConstraintException) { }
+                    try {
+                        restoreReadRecord(readRecord)
+                    } catch (e: SQLiteConstraintException) {
+                        AppLog.put("恢复阅读记录失败：${readRecord.bookName}", e)
+                    }
                 }
                 fileToListT<ReadRecordDetail>(path, "readRecordDetail.json")?.forEach { detail ->
-                    try { restoreReadRecordDetail(detail) } catch (_: SQLiteConstraintException) { }
+                    try {
+                        restoreReadRecordDetail(detail)
+                    } catch (e: SQLiteConstraintException) {
+                        AppLog.put("恢复阅读记录明细失败：${detail.bookName}", e)
+                    }
                 }
                 fileToListT<ReadRecordSession>(path, "readRecordSession.json")?.forEach { session ->
-                    try { restoreReadRecordSession(session) } catch (_: SQLiteConstraintException) { }
+                    try {
+                        restoreReadRecordSession(session)
+                    } catch (e: SQLiteConstraintException) {
+                        AppLog.put("恢复阅读会话失败：${session.bookName}", e)
+                    }
                 }
             }
             reconcileReadRecordAliases()

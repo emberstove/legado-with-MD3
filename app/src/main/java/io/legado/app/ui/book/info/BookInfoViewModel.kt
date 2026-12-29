@@ -81,6 +81,7 @@ import io.legado.app.utils.ArchiveUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.ImageSaveUtils
 import io.legado.app.utils.UrlUtil
+import io.legado.app.utils.cleanAuthorName
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.postEvent
 import kotlinx.collections.immutable.toImmutableList
@@ -2128,7 +2129,7 @@ class BookInfoViewModel(
     }
 
     private fun normalizeAuthorName(author: String): String {
-        return author.replace(AppPattern.authorRegex, "").trim()
+        return author.cleanAuthorName()
     }
 
     /**

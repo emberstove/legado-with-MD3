@@ -7,10 +7,12 @@ import io.legado.app.domain.gateway.AppLocaleGateway
 import io.legado.app.domain.gateway.DirectLinkRule
 import io.legado.app.domain.gateway.DirectLinkSettingsGateway
 import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
+import io.legado.app.domain.gateway.ImportBookSettingsGateway
 import io.legado.app.domain.gateway.OtherConfigSystemGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.model.settings.DownloadCacheSettings
+import io.legado.app.domain.model.settings.ImportBookSettings
 import io.legado.app.domain.model.settings.OtherSettings
 import io.legado.app.domain.model.settings.ReadAloudSettings
 import kotlinx.coroutines.CoroutineStart
@@ -50,6 +52,7 @@ class OtherConfigViewModelTest {
             otherSettingsGateway = otherSettingsGateway,
             downloadCacheSettingsGateway = FakeDownloadCacheSettingsGateway(),
             directLinkSettingsGateway = FakeDirectLinkSettingsGateway(),
+            importBookSettingsGateway = FakeImportBookSettingsGateway(),
             systemGateway = FakeOtherConfigSystemGateway(),
             initialState = OtherConfigUiState(),
         )
@@ -152,6 +155,7 @@ class OtherConfigViewModelTest {
         otherSettingsGateway = otherSettingsGateway,
         downloadCacheSettingsGateway = FakeDownloadCacheSettingsGateway(),
         directLinkSettingsGateway = directLinkSettingsGateway,
+        importBookSettingsGateway = FakeImportBookSettingsGateway(),
         systemGateway = systemGateway,
         initialState = OtherConfigUiState(),
     )
@@ -210,6 +214,20 @@ class OtherConfigViewModelTest {
 
         override suspend fun update(
             transform: (DownloadCacheSettings) -> DownloadCacheSettings,
+        ) {
+            state.value = transform(state.value)
+        }
+    }
+
+    private class FakeImportBookSettingsGateway : ImportBookSettingsGateway {
+        private val state = MutableStateFlow(ImportBookSettings())
+
+        override val currentSettings: ImportBookSettings
+            get() = state.value
+        override val settings: Flow<ImportBookSettings> = state
+
+        override suspend fun update(
+            transform: (ImportBookSettings) -> ImportBookSettings,
         ) {
             state.value = transform(state.value)
         }

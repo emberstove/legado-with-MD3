@@ -272,16 +272,22 @@ class TocFirstFrameTest {
         store: ViewModelStore,
     ): TocViewModel {
         val db = fixture.database
+        val bookRepository = BookRepository(db.bookDao, db.bookChapterDao, db)
+        val bookSourceRepository = BookSourceRepository(db.bookSourceDao)
+        val otherSettingsGateway = OtherSettingsRepository()
         val model = TocViewModel(
             RuntimeEnvironment.getApplication(),
             SavedStateHandle(),
             CacheBookChaptersUseCase(CacheBookDownloadRepository(db.bookDao)),
-            BookRepository(db.bookDao, db.bookChapterDao, db),
-            BookSourceRepository(db.bookSourceDao),
+            bookRepository,
+            bookSourceRepository,
             BookmarkRepository(db.bookmarkDao),
             BookMarkingRepository(db.bookMarkingDao),
             ReadSettingsRepository(SettingsRepository(), MutableStateFlow(emptyPreferences())),
-            OtherSettingsRepository(),
+            otherSettingsGateway,
+            createConvertOnlineBookToLocalUseCase(
+                db, bookRepository, bookSourceRepository, otherSettingsGateway,
+            ),
         )
         store.put("toc", model)
         return model
