@@ -201,6 +201,7 @@ import io.legado.app.domain.usecase.CheckBookContentQualityUseCase
 import io.legado.app.domain.usecase.CleanSelectedTextUseCase
 import io.legado.app.domain.usecase.ClearBookCacheUseCase
 import io.legado.app.domain.usecase.CoverAlbumUseCase
+import io.legado.app.domain.usecase.ConvertOnlineBookToLocalUseCase
 import io.legado.app.domain.usecase.DeleteBooksUseCase
 import io.legado.app.domain.usecase.ExploreBooksUseCase
 import io.legado.app.domain.usecase.ExploreKindUiUseCase
@@ -496,6 +497,7 @@ val appModule = module {
     singleOf(::ClearBookCacheUseCase)
     singleOf(::CoverAlbumUseCase)
     singleOf(::DeleteBooksUseCase)
+    singleOf(::ConvertOnlineBookToLocalUseCase)
     singleOf(::GetReadingProgressUseCase)
     single { HomeDashboardUseCase(get(), Clock.System) }
     singleOf(::RemoveBookGroupAssignmentUseCase)

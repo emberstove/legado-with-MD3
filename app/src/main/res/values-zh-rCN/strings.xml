@@ -1905,6 +1905,17 @@
     <string name="show_word_count">显示字数</string>
     <string name="local_book_options">本地书籍选项</string>
     <string name="local_book_toc_rule">本地书籍目录规则</string>
+    <string name="convert_to_local_book">转为本地书</string>
+    <string name="convert_to_local_book_confirm_title">转为本地书</string>
+    <string name="convert_to_local_book_confirm_message">将按当前目录把正文合成一本新的本地书，转换成功后会删除原在线书，原书的阅读进度、书签、笔记、已下载正文和朗读缓存都会消失，无法撤销。 如果正文里没有「第 X 章」这样的标题行，新书目录仍按已启用的本地目录规则识别，不一定会变成章目录。确定继续吗？</string>
+    <string name="convert_to_local_book_progress">正在转换为本地书（%1$d/%2$d）…</string>
+    <string name="convert_to_local_book_success">已转为本地书，原在线书已删除</string>
+    <string name="convert_to_local_book_failed">转换失败，原书已保留：%1$s</string>
+    <string name="convert_to_local_book_missing">书籍不存在</string>
+    <string name="convert_to_local_book_is_local">这已经是本地书</string>
+    <string name="convert_to_local_book_no_source">找不到这本书的书源，无法抓取正文</string>
+    <string name="convert_to_local_book_no_chapters">目录为空，无法转换</string>
+    <string name="convert_to_local_book_no_content">未生成正文，无法转换</string>
     <string name="select_toc_rule">选择目录规则</string>
     <string name="select_rule_to_preview_chapters">选择规则立即预览章节列表</string>
     <string name="chapter_count_format">%d 章</string>

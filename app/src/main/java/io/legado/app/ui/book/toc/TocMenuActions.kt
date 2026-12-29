@@ -21,6 +21,7 @@ internal enum class TocMenuAction(
     SplitLongChapters("split_long_chapters", R.string.split_long_chapters),
     ExportBookmarksJson("export_bookmarks_json", R.string.export_bookmarks_json),
     ExportBookmarksMarkdown("export_bookmarks_markdown", R.string.export_bookmarks_markdown),
+    ConvertToLocal("convert_to_local", R.string.convert_to_local_book),
 }
 
 /**
@@ -34,6 +35,7 @@ internal sealed interface TocMenuBehavior {
     data object OpenNewReplaceRule : TocMenuBehavior
     data object EditLocalTocRule : TocMenuBehavior
     data class ExportBookmarks(val isMarkdown: Boolean) : TocMenuBehavior
+    data object ConvertToLocal : TocMenuBehavior
 }
 
 /** 未知 ID 不产生动作，避免入口回调拼错时误触发其它 Intent。 */
@@ -51,5 +53,6 @@ internal fun tocMenuBehaviorFor(id: String): TocMenuBehavior? = when (id) {
         TocMenuBehavior.ExportBookmarks(isMarkdown = false)
     TocMenuAction.ExportBookmarksMarkdown.id ->
         TocMenuBehavior.ExportBookmarks(isMarkdown = true)
+    TocMenuAction.ConvertToLocal.id -> TocMenuBehavior.ConvertToLocal
     else -> null
 }

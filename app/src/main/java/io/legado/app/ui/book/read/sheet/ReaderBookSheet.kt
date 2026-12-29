@@ -180,6 +180,7 @@ fun ReaderBookSheetRoute(
             when (effect) {
                 is TocEffect.ShowMessage ->
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is TocEffect.ConvertedToLocal -> Unit
             }
         }
     }

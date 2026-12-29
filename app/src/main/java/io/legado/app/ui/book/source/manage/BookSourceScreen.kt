@@ -452,6 +452,18 @@ fun BookSourceScreen(
         },
         topBarActions = {
             TopBarActionButton(
+                onClick = {
+                    val allIds = displayedRules.map { it.id }.toSet()
+                    if (allIds.isEmpty()) return@TopBarActionButton
+                    checkSourceIds = allIds
+                    checkOptionsDraft = state.checkOptions
+                    checkSheet = CheckSheet.Run
+                    onIntent(BookSourceIntent.SetSelection(allIds))
+                },
+                imageVector = AppIcons.Check,
+                contentDescription = stringResource(R.string.check_book_source),
+            )
+            TopBarActionButton(
                 onClick = { showGroupFilterSheet = true },
                 imageVector = AppIcons.Filter,
                 contentDescription = stringResource(R.string.menu_action_group),

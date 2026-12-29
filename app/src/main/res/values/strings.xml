@@ -1961,6 +1961,17 @@
     <string name="show_word_count">Show Word Count</string>
     <string name="local_book_options">Local Book Options</string>
     <string name="local_book_toc_rule">Local Book Chapter Rule</string>
+    <string name="convert_to_local_book">Convert to Local Book</string>
+    <string name="convert_to_local_book_confirm_title">Convert to Local Book</string>
+    <string name="convert_to_local_book_confirm_message">This builds a new local TXT book from the current table of contents and chapter text. After success, the original online book is removed along with its reading progress, bookmarks, notes, downloads and read-aloud cache. This cannot be undone. If the text contains no chapter headings such as 「Chapter X」, the contents page of the new book will still follow your enabled local TXT rules and may not become chapter-based. Continue?</string>
+    <string name="convert_to_local_book_progress">Converting to local book (%1$d/%2$d)…</string>
+    <string name="convert_to_local_book_success">Converted to local book; original online book removed</string>
+    <string name="convert_to_local_book_failed">Conversion failed; original book kept: %1$s</string>
+    <string name="convert_to_local_book_missing">Book not found</string>
+    <string name="convert_to_local_book_is_local">This is already a local book</string>
+    <string name="convert_to_local_book_no_source">Book source not found; cannot fetch text</string>
+    <string name="convert_to_local_book_no_chapters">Empty contents; cannot convert</string>
+    <string name="convert_to_local_book_no_content">No text generated; cannot convert</string>
     <string name="select_toc_rule">Select Chapter Rule</string>
     <string name="select_rule_to_preview_chapters">Select rule to preview chapter list</string>
     <string name="chapter_count_format">%d chapters</string>

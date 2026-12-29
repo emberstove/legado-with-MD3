@@ -24,6 +24,7 @@ import io.legado.app.domain.gateway.BookMarkingGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.model.TextProcessAnchor
 import io.legado.app.domain.usecase.CacheBookChaptersUseCase
+import io.legado.app.domain.usecase.ConvertOnlineBookToLocalUseCase
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isEpub
@@ -156,6 +157,7 @@ data class TocUiState(
     val isReverse: Boolean = false,
     /** 章节表尚未首次发射。用于区分「加载中」与「目录确实为空」。 */
     val isLoading: Boolean = true,
+    val conversionProgress: Pair<Int, Int>? = null,
 )
 
 sealed interface TocIntent {
@@ -185,10 +187,12 @@ sealed interface TocIntent {
     data object ExpandAllVolumes : TocIntent
     data object CollapseAllVolumes : TocIntent
     data object UpdateToc : TocIntent
+    data object ConvertToLocalBook : TocIntent
 }
 
 sealed interface TocEffect {
     data class ShowMessage(val message: String) : TocEffect
+    data class ConvertedToLocal(val newBookUrl: String) : TocEffect
 }
 
 data class TocDomainItem(
@@ -270,6 +274,7 @@ class TocViewModel(
     private val bookMarkingGateway: BookMarkingGateway,
     private val readSettingsRepository: ReadSettingsRepository,
     private val otherSettingsGateway: OtherSettingsGateway,
+    private val convertOnlineBookToLocalUseCase: ConvertOnlineBookToLocalUseCase,
 ) : BaseRuleViewModel<TocItemUi, TocDomainItem, Int, TocActionState>(
     application,
     initialState = TocActionState()
@@ -302,9 +307,15 @@ class TocViewModel(
      */
     private val _chaptersLoaded = MutableStateFlow(false)
 
-    /** 折叠卷集合 + 章节加载标记合成一路，让 screenState 保持 5 路 combine。 */
-    private val tocMetaFlow = combine(_collapsedVolumes, _chaptersLoaded) { collapsed, loaded ->
-        collapsed to loaded
+    private val _conversionProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** 折叠卷集合 + 章节加载标记 + 转换进度合成一路，让 screenState 保持 5 路 combine。 */
+    private val tocMetaFlow = combine(
+        _collapsedVolumes,
+        _chaptersLoaded,
+        _conversionProgress,
+    ) { collapsed, loaded, progress ->
+        Triple(collapsed, loaded, progress)
     }
     private val _effects = MutableSharedFlow<TocEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
@@ -465,7 +476,7 @@ class TocViewModel(
             bookmarkUiList,
             markingUiList,
         ) { action, book, meta, bookmarks, markings ->
-            val (collapsed, chaptersLoaded) = meta
+            val (collapsed, chaptersLoaded, conversionProgress) = meta
             TocUiState(
                 action = action,
                 book = book,
@@ -475,6 +486,7 @@ class TocViewModel(
                 isSplitLongChapter = book?.getSplitLongChapter() ?: false,
                 isReverse = book?.getReverseToc() ?: false,
                 isLoading = !chaptersLoaded,
+                conversionProgress = conversionProgress,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -791,6 +803,36 @@ class TocViewModel(
             TocIntent.ExpandAllVolumes -> expandAllVolumes()
             TocIntent.CollapseAllVolumes -> collapseAllVolumes()
             TocIntent.UpdateToc -> updateToc()
+            TocIntent.ConvertToLocalBook -> convertToLocalBook()
+        }
+    }
+
+    fun convertToLocalBook() = execute {
+        val currentBook = bookState.value ?: return@execute
+        if (currentBook.isLocal || _conversionProgress.value != null) return@execute
+        _conversionProgress.value = 0 to 1
+        try {
+            convertOnlineBookToLocalUseCase.convert(currentBook.bookUrl) { completed, total ->
+                _conversionProgress.value = completed to total
+            }.onSuccess { imported ->
+                _effects.tryEmit(
+                    TocEffect.ShowMessage(
+                        context.getString(R.string.convert_to_local_book_success)
+                    )
+                )
+                _effects.tryEmit(TocEffect.ConvertedToLocal(imported.bookUrl))
+            }.onFailure { error ->
+                _effects.tryEmit(
+                    TocEffect.ShowMessage(
+                        context.getString(
+                            R.string.convert_to_local_book_failed,
+                            error.localizedMessage ?: "Error"
+                        )
+                    )
+                )
+            }
+        } finally {
+            _conversionProgress.value = null
         }
     }
 

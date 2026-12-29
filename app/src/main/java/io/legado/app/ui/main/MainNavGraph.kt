@@ -352,6 +352,10 @@ fun MainActivity.mainEntryProvider(
                     )
                 )
             },
+            onConvertedToLocal = { newBookUrl ->
+                closeBookPage(backStack, route, BookPageResult.BookDeleted)
+                onNavigateToRoute(MainRouteToc(newBookUrl))
+            },
         )
     }
     entry<MainRouteBookInfoEdit> { route ->
@@ -985,6 +989,9 @@ fun MainActivity.mainEntryProvider(
                         ReadBookIntent.SourceEditResult(result.sourceUrl)
                     )
                     BookPageResult.RulesClosed -> readBookViewModel.onIntent(ReadBookIntent.ReplaceRuleResult)
+                    BookPageResult.BookDeleted -> MainNavigator.navigateBack(
+                        this@mainEntryProvider, backStack, navRouteTracker, fromRoute = route,
+                    )
                     else -> Unit
                 }
             }

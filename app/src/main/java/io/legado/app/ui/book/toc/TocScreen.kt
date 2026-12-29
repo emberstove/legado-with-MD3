@@ -51,10 +51,15 @@ import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -192,10 +197,12 @@ fun TocRouteScreen(
      * `ConsumeBookPageResult` 回灌 `TocIntent.SaveTocRegex`。
      */
     onPickLocalTocRule: (String?) -> Unit,
+    onConvertedToLocal: (String) -> Unit,
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingExportMarkdown by remember { mutableStateOf(false) }
+    var showConvertConfirm by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*")
     ) { uri: Uri? ->
@@ -209,6 +216,7 @@ fun TocRouteScreen(
             when (effect) {
                 is TocEffect.ShowMessage ->
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is TocEffect.ConvertedToLocal -> onConvertedToLocal(effect.newBookUrl)
             }
         }
     }
@@ -220,12 +228,58 @@ fun TocRouteScreen(
         onOpenReplaceRule = onOpenReplaceRule,
         onBookmarkClick = onBookmarkClick,
         onEditLocalTocRule = onPickLocalTocRule,
+        onConvertToLocal = { showConvertConfirm = true },
         onExportBookmarks = { isMarkdown, fileName ->
             pendingExportMarkdown = isMarkdown
             exportLauncher.launch(fileName)
         },
         initialPage = initialPage,
     )
+    if (showConvertConfirm) {
+        AlertDialog(
+            onDismissRequest = { showConvertConfirm = false },
+            title = { Text(stringResource(R.string.convert_to_local_book_confirm_title)) },
+            text = { Text(stringResource(R.string.convert_to_local_book_confirm_message)) },
+            confirmButton = {
+                Button(onClick = {
+                    showConvertConfirm = false
+                    viewModel.onIntent(TocIntent.ConvertToLocalBook)
+                }) {
+                    Text(stringResource(R.string.convert_to_local_book))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConvertConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+    val conversion = state.conversionProgress
+    if (conversion != null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.convert_to_local_book)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.convert_to_local_book_progress,
+                            conversion.first,
+                            conversion.second,
+                        )
+                    )
+                    LinearProgressIndicator(
+                        progress = { conversion.first.toFloat() / conversion.second.coerceAtLeast(1) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    )
+                }
+            },
+            confirmButton = {},
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -238,6 +292,7 @@ fun TocScreen(
     onOpenReplaceRule: (ReplaceEditRoute?) -> Unit,
     onBookmarkClick: (chapterIndex: Int, chapterPos: Int) -> Unit,
     onEditLocalTocRule: (String?) -> Unit,
+    onConvertToLocal: () -> Unit,
     onExportBookmarks: (isMarkdown: Boolean, fileName: String) -> Unit,
     initialPage: Int = 0,
 ) {
@@ -533,6 +588,18 @@ fun TocScreen(
                                     ),
                                 )
                             )
+                        } else if (book != null && uiState.conversionProgress == null) {
+                            add(
+                                AppActionGroup(
+                                    id = "toc_convert",
+                                    actions = persistentListOf(
+                                        AppAction(
+                                            TocMenuAction.ConvertToLocal.id,
+                                            stringResource(TocMenuAction.ConvertToLocal.labelRes),
+                                        ),
+                                    ),
+                                )
+                            )
                         }
                     }.toImmutableList()
                 } else {
@@ -571,6 +638,7 @@ fun TocScreen(
                             )
                         }
                         TocMenuBehavior.EditLocalTocRule -> onEditLocalTocRule(book?.tocUrl)
+                        TocMenuBehavior.ConvertToLocal -> onConvertToLocal()
                         is TocMenuBehavior.ExportBookmarks -> {
                             val dateFormat = SimpleDateFormat(
                                 "yyyyMMdd_HHmm",
