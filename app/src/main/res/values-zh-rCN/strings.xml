@@ -876,6 +876,14 @@
     <string name="service_start">正在启动服务\n具体信息请查看通知栏</string>
     <string name="default_path">默认路径</string>
     <string name="sys_folder_picker">系统文件夹选择器</string>
+    <string name="local_folder_picker">应用内选择文件夹</string>
+    <string name="local_folder_picker_title">选择文件夹</string>
+    <string name="select_current_folder">选择当前文件夹</string>
+    <string name="parent_folder">上一级</string>
+    <string name="internal_storage">内部存储</string>
+    <string name="local_folder_picker_empty">此文件夹没有子文件夹或书籍文件</string>
+    <string name="local_folder_picker_permission_denied">未授予“所有文件访问权限”，无法浏览文件夹；可改用系统文件夹选择器选择公共目录下的子文件夹</string>
+    <string name="local_folder_picker_rationale">应用内选择文件夹需要“所有文件访问权限”，用于直接打开内部存储根目录、Download 根目录等系统文件夹选择器无法选择的目录。请在接下来的页面中允许该权限。</string>
     <string name="app_folder_picker">自带文件夹选择器</string>
     <string name="app_file_picker">自带文件选择器</string>
     <string name="a10_permission_toast">Android 10 以上因系统权限限制可能无法读写文件</string>

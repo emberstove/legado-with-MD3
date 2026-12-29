@@ -1,12 +1,17 @@
 package io.legado.app.ui.config.otherConfig
 
 import android.app.Activity
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -18,6 +23,10 @@ import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerSheet
+import io.legado.app.ui.widget.components.filePicker.ensureAllFilesAccess
+import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
+import io.legado.app.ui.widget.components.filePicker.toastAllFilesAccessDenied
 import io.legado.app.utils.BatteryOptimizationUtils
 import io.legado.app.utils.restart
 import io.legado.app.utils.takePersistablePermissionSafely
@@ -33,6 +42,7 @@ fun OtherConfigRouteScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    var showLocalFolderPicker by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -72,7 +82,7 @@ fun OtherConfigRouteScreen(
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                OtherConfigEffect.OpenSystemDirectory -> selectDocTree.launch(null)
+                OtherConfigEffect.OpenSystemDirectory -> selectDocTree.launch(systemFolderPickerInitialUri(state.defaultBookTreeUri))
                 OtherConfigEffect.OpenTxtArchiveSystemDirectory -> selectTxtArchiveDocTree.launch(null)
                 OtherConfigEffect.OpenConvertToLocalBookDirectory ->
                     selectConvertToLocalBookDocTree.launch(null)
@@ -110,9 +120,30 @@ fun OtherConfigRouteScreen(
     FilePickerSheet(
         show = state.activeOverlay == OtherConfigOverlay.FilePicker,
         onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
+        onSelectLocalDir = {
+            viewModel.onIntent(OtherConfigIntent.DismissOverlay)
+            ensureAllFilesAccess(
+                context = context,
+                rationaleRes = R.string.local_folder_picker_rationale,
+                onGranted = { showLocalFolderPicker = true },
+                onDenied = { context.toastAllFilesAccessDenied() },
+            )
+        },
         onSelectSysDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestSystemDirectory)
+        },
+    )
+
+    LocalFolderPickerSheet(
+        show = showLocalFolderPicker,
+        onDismissRequest = { showLocalFolderPicker = false },
+        startPath = state.defaultBookTreeUri,
+        onFolderSelected = { dir ->
+            showLocalFolderPicker = false
+            viewModel.onIntent(
+                OtherConfigIntent.DefaultBookTreeUriChanged(Uri.fromFile(dir).toString())
+            )
         },
     )
 

@@ -23,6 +23,7 @@ fun FilePickerSheet(
     show: Boolean,
     onDismissRequest: () -> Unit,
     title: String = stringResource(R.string.select_operation),
+    onSelectLocalDir: (() -> Unit)? = null,
     onSelectSysDir: (() -> Unit)? = null,
     onSelectSysFile: ((Array<String>) -> Unit)? = null,
     onSelectSysFiles: ((Array<String>) -> Unit)? = null,
@@ -35,6 +36,14 @@ fun FilePickerSheet(
         onDismissRequest = onDismissRequest,
         title = title
     ) {
+        onSelectLocalDir?.let {
+            OptionCard(
+                icon = Icons.Default.FolderOpen,
+                text = stringResource(R.string.local_folder_picker),
+                onClick = it
+            )
+        }
+
         onSelectSysDir?.let {
             OptionCard(
                 icon = Icons.Default.FolderOpen,

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
 import io.legado.app.constant.AppConst
 import io.legado.app.data.entities.Server
 import io.legado.app.lib.dialogs.alert
@@ -217,7 +218,7 @@ fun RemoteBookRouteScreen(
             when (effect) {
                 is RemoteBookEffect.OpenBook -> context.startActivityForBook(effect.book)
                 is RemoteBookEffect.RequestBookFolderPicker -> {
-                    selectDocTree.launch(effect.initialUri)
+                    selectDocTree.launch(systemFolderPickerInitialUri(effect.initialUri?.toString()))
                 }
 
                 is RemoteBookEffect.ShowArchiveEntries -> {

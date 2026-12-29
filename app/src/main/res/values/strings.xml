@@ -908,6 +908,14 @@
     <string name="service_start">Starting service\nChecking notification bar for details</string>
     <string name="default_path">Default path</string>
     <string name="sys_folder_picker">System folder picker</string>
+    <string name="local_folder_picker">In-app folder picker</string>
+    <string name="local_folder_picker_title">Select a folder</string>
+    <string name="select_current_folder">Select this folder</string>
+    <string name="parent_folder">Up one level</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="local_folder_picker_empty">No subfolders or book files here</string>
+    <string name="local_folder_picker_permission_denied">\"All files access\" was not granted, so folders cannot be browsed. Use the system folder picker to choose a subfolder under a public directory instead.</string>
+    <string name="local_folder_picker_rationale">Browsing folders in the app needs \"All files access\" so it can open folders such as the internal storage root or the Download root, which the system folder picker cannot select. Please allow it on the next page.</string>
     <string name="app_folder_picker">App folder picker</string>
     <string name="app_file_picker">App file picker</string>
     <string name="a10_permission_toast">Android 10+ unable to read and write file due to permission restrictions</string>

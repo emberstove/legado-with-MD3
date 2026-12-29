@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.import.local
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,6 +66,10 @@ import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerSheet
+import io.legado.app.ui.widget.components.filePicker.ensureAllFilesAccess
+import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
+import io.legado.app.ui.widget.components.filePicker.toastAllFilesAccessDenied
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.list.ListScaffold
 import io.legado.app.ui.widget.components.menu.AppAction
@@ -78,6 +83,7 @@ import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 import org.koin.androidx.compose.koinViewModel
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,6 +242,8 @@ fun ImportBookRouteScreen(
     var pendingSingleAddBook by remember { mutableStateOf<ImportBook?>(null) }
     var fileNameJs by remember { mutableStateOf("") }
     var pickerTarget by remember { mutableStateOf(ImportFolderPickTarget.IMPORT_FOLDER) }
+    var pendingInitialUri by remember { mutableStateOf<Uri?>(null) }
+    var showLocalFolderPicker by remember { mutableStateOf(false) }
     val selectDocTree = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -259,8 +267,11 @@ fun ImportBookRouteScreen(
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ImportBookEffect.RequestFolderPicker -> {
+                    // 不再直接甩给系统选择器：先让用户选“应用内选择”或“系统选择器”，
+                    // 前者可直接打开内部存储根目录 / Download 根目录（SAF 不允许选）。
                     pickerTarget = effect.target
-                    selectDocTree.launch(effect.initialUri)
+                    pendingInitialUri = effect.initialUri
+                    showFolderPicker = true
                 }
 
                 is ImportBookEffect.OpenBook -> {
@@ -306,10 +317,26 @@ fun ImportBookRouteScreen(
         onShowFolderPickerChange = { showFolderPicker = it },
         showImportFileNameDialog = showImportFileNameDialog,
         onShowImportFileNameDialogChange = { showImportFileNameDialog = it },
+        showLocalFolderPicker = showLocalFolderPicker,
         fileNameJs = fileNameJs,
         onFileNameJsChange = { fileNameJs = it },
         pendingSingleAddBook = pendingSingleAddBook,
         onPendingSingleAddBookChange = { pendingSingleAddBook = it },
+        onSelectLocalDir = {
+            showFolderPicker = false
+            ensureAllFilesAccess(
+                context = context,
+                rationaleRes = R.string.local_folder_picker_rationale,
+                onGranted = { showLocalFolderPicker = true },
+                onDenied = { context.toastAllFilesAccessDenied() },
+            )
+        },
+        onSelectSysDir = {
+            showFolderPicker = false
+            runCatching {
+                selectDocTree.launch(systemFolderPickerInitialUri(pendingInitialUri?.toString()))
+            }
+        },
         onSelectBookFiles = {
             selectBookFiles.launch(
                 arrayOf(
@@ -319,6 +346,16 @@ fun ImportBookRouteScreen(
                     "application/x-7z-compressed", "application/octet-stream",
                 )
             )
+        },
+    )
+
+    LocalFolderPickerSheet(
+        show = showLocalFolderPicker,
+        onDismissRequest = { showLocalFolderPicker = false },
+        startPath = viewModel.currentImportFolderPath(),
+        onFolderSelected = { dir: File ->
+            showLocalFolderPicker = false
+            viewModel.dispatch(ImportBookIntent.FolderPicked(Uri.fromFile(dir), pickerTarget))
         },
     )
 }
@@ -332,22 +369,25 @@ fun ImportBookScreen(
     onShowFolderPickerChange: (Boolean) -> Unit,
     showImportFileNameDialog: Boolean,
     onShowImportFileNameDialogChange: (Boolean) -> Unit,
+    showLocalFolderPicker: Boolean,
     fileNameJs: String,
     onFileNameJsChange: (String) -> Unit,
     pendingSingleAddBook: ImportBook?,
     onPendingSingleAddBookChange: (ImportBook?) -> Unit,
+    onSelectLocalDir: () -> Unit,
+    onSelectSysDir: () -> Unit,
     onSelectBookFiles: () -> Unit,
 ) {
-    BackHandler(enabled = !showFolderPicker && !showImportFileNameDialog) { onBackClick() }
+    BackHandler(
+        enabled = !showFolderPicker && !showImportFileNameDialog && !showLocalFolderPicker
+    ) { onBackClick() }
 
     FilePickerSheet(
         show = showFolderPicker,
         onDismissRequest = { onShowFolderPickerChange(false) },
         title = stringResource(R.string.select_folder),
-        onSelectSysDir = {
-            onShowFolderPickerChange(false)
-            onIntent(ImportBookIntent.SelectFolderClick)
-        }
+        onSelectLocalDir = onSelectLocalDir,
+        onSelectSysDir = onSelectSysDir,
     )
 
     AppAlertDialog(

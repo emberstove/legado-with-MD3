@@ -250,6 +250,10 @@ class ImportBookViewModel(
 
     fun hasRootDoc(): Boolean = _state.value.rootDoc != null
 
+    /** 当前导入目录的原始配置值（content:// 或 file:// 字符串），用于应用内选择器的起始位置。 */
+    fun currentImportFolderPath(): String? =
+        importBookSettingsGateway.currentSettings.importBookPath
+
     private fun importCurrentFolderAsManga() {
         val state = _state.value
         val directory = state.subDocs.lastOrNull() ?: state.rootDoc ?: return
