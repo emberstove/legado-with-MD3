@@ -1,6 +1,7 @@
 package io.legado.app.ui.rss.source.manage
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import io.legado.app.ui.widget.components.button.series.SmallPlainButton
 import io.legado.app.ui.widget.components.card.ReorderableSelectionItem
 import io.legado.app.ui.widget.components.dialog.TextListInputDialog
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.importComponents.BatchImportDialog
 import io.legado.app.ui.widget.components.importComponents.SourceInputDialog
 import io.legado.app.ui.widget.components.lazylist.FastScrollLazyColumn
@@ -109,6 +111,28 @@ fun RssSourceScreen(
     val clipboardManager = LocalClipboard.current
     val snackbarHostState = remember { SnackbarHostState() }
     val importState = state.importState
+
+    // 返回键/侧滑逐层回退：先关最上层弹窗，再退搜索、清多选，最后才退出页面。
+    val hasImportDialog = importState != BaseImportUiState.Idle
+    val canStepBack = showDeleteRuleDialog != null || showUrlInput ||
+        showAddToGroupDialog || showRemoveFromGroupDialog || showGroupManageSheet ||
+        showFilePickerSheet || hasImportDialog || state.isSearch ||
+        selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            showDeleteRuleDialog != null -> showDeleteRuleDialog = null
+            showAddToGroupDialog -> showAddToGroupDialog = false
+            showRemoveFromGroupDialog -> showRemoveFromGroupDialog = false
+            showGroupManageSheet -> showGroupManageSheet = false
+            showFilePickerSheet -> showFilePickerSheet = false
+            showUrlInput -> showUrlInput = false
+            hasImportDialog -> onIntent(RssSourceIntent.CancelImport)
+            state.isSearch -> onIntent(RssSourceIntent.SetSearchMode(false))
+            selectedIds.isNotEmpty() -> onIntent(RssSourceIntent.SetSelection(emptySet()))
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
 
     LaunchedEffect(Unit) {
         effects.collect { event ->
@@ -249,7 +273,8 @@ fun RssSourceScreen(
         title = stringResource(R.string.rss_source),
         subtitle = state.groupFilterName ?: stringResource(R.string.all),
         state = state,
-        onBackClick = { onBackClick() },
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { active -> onIntent(RssSourceIntent.SetSearchMode(active)) },
         onSearchQueryChange = { onIntent(RssSourceIntent.SetSearchQuery(it)) },
         searchPlaceholder = stringResource(R.string.search_rss_source),

@@ -1,5 +1,6 @@
 package io.legado.app.ui.rss.favorites
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +76,21 @@ fun RssFavoritesScreen(
     var showRemoveFromGroupDialog by remember { mutableStateOf(false) }
     var showSetGroupDialog by remember { mutableStateOf<RssStar?>(null) }
 
+    // 返回键/侧滑逐层回退：先关最上层弹窗，再退搜索、清多选，最后才退出页面。
+    val canStepBack = showSetGroupDialog != null || showAddToGroupDialog ||
+        showRemoveFromGroupDialog || state.isSearch || state.selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            showSetGroupDialog != null -> showSetGroupDialog = null
+            showAddToGroupDialog -> showAddToGroupDialog = false
+            showRemoveFromGroupDialog -> showRemoveFromGroupDialog = false
+            state.isSearch -> onIntent(RssFavoritesIntent.ToggleSearch(false))
+            state.selectedIds.isNotEmpty() -> onIntent(RssFavoritesIntent.ClearSelection)
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
+
     TextListInputDialog(
         show = showAddToGroupDialog,
         title = stringResource(R.string.add_group),
@@ -116,7 +132,8 @@ fun RssFavoritesScreen(
         title = stringResource(R.string.favorite),
         subtitle = state.currentGroup.ifEmpty { stringResource(R.string.all) },
         state = state,
-        onBackClick = onBackClick,
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { onIntent(RssFavoritesIntent.ToggleSearch(it)) },
         onSearchQueryChange = { onIntent(RssFavoritesIntent.Search(it)) },
         onClearSelection = { onIntent(RssFavoritesIntent.ClearSelection) },

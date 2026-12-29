@@ -1,6 +1,7 @@
 package io.legado.app.ui.replace
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -132,6 +133,26 @@ fun ReplaceRuleScreen(
 
     var showDeleteRuleDialog by remember { mutableStateOf<ReplaceRule?>(null) }
     var showGroupManageSheet by remember { mutableStateOf(false) }
+
+    // 返回键/侧滑逐层回退：先关最上层弹窗，再退搜索、清多选，最后才退出页面。
+    val hasImportDialog = importState != BaseImportUiState.Idle
+    val canStepBack = showDeleteRuleDialog != null || showGroupManageSheet ||
+        showImportSheet || showExportSheet || showUrlInput || hasImportDialog ||
+        state.isSearch || selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            showDeleteRuleDialog != null -> showDeleteRuleDialog = null
+            showGroupManageSheet -> showGroupManageSheet = false
+            showImportSheet -> showImportSheet = false
+            showExportSheet -> showExportSheet = false
+            showUrlInput -> showUrlInput = false
+            hasImportDialog -> onIntent(ReplaceRuleIntent.CancelImport)
+            state.isSearch -> onIntent(ReplaceRuleIntent.SetSearchMode(false))
+            selectedIds.isNotEmpty() -> onIntent(ReplaceRuleIntent.ClearSelection)
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
 
     val tabItems = remember(groups) { listOf("全部") + groups }
     val selectedTabIndex = state.selectedGroup
@@ -299,7 +320,8 @@ fun ReplaceRuleScreen(
     RuleListScaffold(
         title = stringResource(R.string.replace_purify),
         state = state,
-        onBackClick = { onBackClick() },
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { onIntent(ReplaceRuleIntent.SetSearchMode(it)) },
         onSearchQueryChange = { onIntent(ReplaceRuleIntent.UpdateSearchQuery(it)) },
         searchPlaceholder = stringResource(R.string.replace_purify_search),

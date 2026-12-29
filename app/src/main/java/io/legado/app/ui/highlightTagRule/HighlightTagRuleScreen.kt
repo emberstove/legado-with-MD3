@@ -1,6 +1,7 @@
 package io.legado.app.ui.highlightTagRule
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,28 @@ fun HighlightTagRuleScreen(
     var showImportSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
 
+    // 返回键/侧滑逐层回退：先关最上层弹窗，再退搜索、清多选，最后才退出页面。
+    val hasImportDialog = importState != BaseImportUiState.Idle
+    val canStepBack = showEditSheet || showDeleteRuleDialog != null ||
+        showImportSheet || showExportSheet || showUrlInput || hasImportDialog ||
+        state.isSearch || selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            showEditSheet -> {
+                showEditSheet = false
+                editingRule = null
+            }
+            showDeleteRuleDialog != null -> showDeleteRuleDialog = null
+            showImportSheet -> showImportSheet = false
+            showExportSheet -> showExportSheet = false
+            showUrlInput -> showUrlInput = false
+            hasImportDialog -> onIntent(HighlightTagRuleIntent.CancelImport)
+            state.isSearch -> onIntent(HighlightTagRuleIntent.SetSearchMode(false))
+            selectedIds.isNotEmpty() -> onIntent(HighlightTagRuleIntent.ClearSelection)
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         onIntent(HighlightTagRuleIntent.MoveItem(from.index, to.index))
@@ -255,7 +278,8 @@ fun HighlightTagRuleScreen(
     RuleListScaffold(
         title = stringResource(R.string.highlight_tag_config),
         state = state,
-        onBackClick = { onBackClick() },
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { active ->
             onIntent(HighlightTagRuleIntent.SetSearchMode(active))
         },

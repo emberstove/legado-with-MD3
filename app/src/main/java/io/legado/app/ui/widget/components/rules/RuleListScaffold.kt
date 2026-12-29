@@ -74,7 +74,7 @@ fun <T> RuleListScaffold(
         }
     },
     snackbarHostState: SnackbarHostState,
-    /** 书源管理页按需开启：多选删除确认弹窗打开时，返回键先关弹窗而不是退出整页。 */
+    /** 规则管理页开启：多选删除确认弹窗打开时，返回键先关弹窗而不是退出整页。 */
     handleDeleteConfirmBack: Boolean = false,
     content: @Composable (PaddingValues) -> Unit
 ) {

@@ -1,5 +1,6 @@
 package io.legado.app.ui.rss.subscription
 
+import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +104,7 @@ fun RuleSubRouteScreen(
         onIntent = viewModel::onIntent,
         onBackClick = onBackClick,
     )
+    BackHandler(enabled = rssImportSource != null) { rssImportSource = null }
     rssImportSource?.let { source ->
         RssSourceImportDialog(source, onClose = { rssImportSource = null })
     }
@@ -117,10 +119,24 @@ fun RuleSubScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // 返回键/侧滑逐层回退：先关编辑弹窗，再退搜索、清多选，最后才退出页面。
+    val canStepBack = state.editingRule != null || state.isSearch ||
+        state.selectedIds.isNotEmpty()
+    val stepBack = {
+        when {
+            state.editingRule != null -> onIntent(RuleSubIntent.DismissEditor)
+            state.isSearch -> onIntent(RuleSubIntent.ToggleSearch(false))
+            state.selectedIds.isNotEmpty() -> onIntent(RuleSubIntent.ClearSelection)
+            else -> onBackClick()
+        }
+    }
+    BackHandler(enabled = canStepBack, onBack = stepBack)
+
     RuleListScaffold(
         title = stringResource(R.string.rule_subscription),
         state = state,
-        onBackClick = onBackClick,
+        onBackClick = stepBack,
+        handleDeleteConfirmBack = true,
         onSearchToggle = { onIntent(RuleSubIntent.ToggleSearch(it)) },
         onSearchQueryChange = { onIntent(RuleSubIntent.Search(it)) },
         onClearSelection = { onIntent(RuleSubIntent.ClearSelection) },
