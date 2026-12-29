@@ -118,6 +118,10 @@ class SearchRepositoryImpl(
         appDb.bookSourceDao.getBookSource(sourceUrl)
     }
 
+    override suspend fun getBookSourceByName(name: String) = withContext(Dispatchers.IO) {
+        appDb.bookSourceDao.getBookSourceByName(name)
+    }
+
     override suspend fun getEnableHasCover(name: String, author: String): List<SearchBook> =
         withContext(Dispatchers.IO) {
             appDb.searchBookDao.getEnableHasCover(name, author)

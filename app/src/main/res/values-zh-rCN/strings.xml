@@ -1381,6 +1381,12 @@
     <string name="cover_rule_syntax_error">封面规则语法有误：%1$s</string>
     <string name="cover_rule_invalid">默认封面源无效：%1$s。请到 封面设置 → 封面规则 检查</string>
     <string name="cover_rule_load_failed">默认封面源加载失败：%1$s</string>
+    <string name="default_cover_source">默认封面源</string>
+    <string name="default_cover_source_summary">进入详情页时，无封面书籍自动使用所选书源获取封面</string>
+    <string name="default_cover_source_use_rule">不使用书源（改用封面规则）</string>
+    <string name="default_cover_source_preset">预设：%1$s</string>
+    <string name="default_cover_source_missing">%1$s（已禁用或不存在）</string>
+    <string name="default_cover_source_invalid">默认封面源无效：%1$s。请到 封面设置 → 默认封面源 重新选择</string>
     <string name="cover_selected_images_count">已选择 %1$d 张图片</string>
     <string name="scroll_to_dur_source">定位到当前书源</string>
     <string name="sys_tts_config">系统 TTS 设置</string>

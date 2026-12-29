@@ -8,5 +8,6 @@ import io.legado.app.domain.model.BookSearchScope
 interface BookSearchGateway {
     suspend fun getBookSourceParts(scope: BookSearchScope): List<BookSourcePart>
     suspend fun getBookSource(sourceUrl: String): BookSource?
+    suspend fun getBookSourceByName(name: String): BookSource?
     suspend fun saveSearchBooks(books: List<SearchBook>)
 }

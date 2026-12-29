@@ -19,8 +19,11 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
 import io.legado.app.R
+import io.legado.app.constant.AppPattern
+import io.legado.app.data.dao.BookSourceDao
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.BookSource
 import io.legado.app.domain.gateway.AppShellSettingsGateway
 import io.legado.app.domain.gateway.CoverSettingsGateway
 import io.legado.app.domain.gateway.MangaSettingsGateway
@@ -32,6 +35,7 @@ import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.model.analyzeRule.AnalyzeRule
 import io.legado.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.model.webBook.WebBook
 import io.legado.app.domain.usecase.CoverAlbumUseCase
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.GSON
@@ -39,7 +43,10 @@ import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.isNightMode
 import io.legado.app.utils.sysConfiguration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import splitties.init.appCtx
@@ -50,11 +57,18 @@ import kotlin.random.Random
 object BookCover : KoinComponent {
 
     private const val coverRuleConfigKey = "legadoCoverRuleConfig"
+    private const val defaultCoverSourceKey = "legadoDefaultCoverSource"
     const val configFileName = "coverRule.json"
+
+    /** 未设置默认封面源时使用的预设书源名称。 */
+    const val presetDefaultCoverSourceName = "晋江文学 请使用 3.26 及以上版本"
+    private const val sourceSearchTimeoutMs = 20_000L
+
     private val coverAlbumUseCase: CoverAlbumUseCase by inject()
     private val shellSettingsGateway: AppShellSettingsGateway by inject()
     private val coverSettingsGateway: CoverSettingsGateway by inject()
     private val mangaSettingsGateway: MangaSettingsGateway by inject()
+    private val bookSourceDao: BookSourceDao by inject()
 
     private val isNightTheme: Boolean
         get() = when (shellSettingsGateway.currentSettings.themeMode) {
@@ -249,16 +263,116 @@ object BookCover : KoinComponent {
             .getOrNull()
     }
 
-    /** 默认封面源（封面规则）的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配”。 */
+    /** 默认封面源的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配”。 */
     sealed interface CoverSearchResult {
         data class Found(val coverUrl: String) : CoverSearchResult
         data object Disabled : CoverSearchResult
         data class Invalid(val validation: CoverRuleValidator.Result) : CoverSearchResult
+        data class InvalidSource(val reason: String) : CoverSearchResult
         data object NotFound : CoverSearchResult
         data class Failed(val reason: String) : CoverSearchResult
     }
 
+    /**
+     * 默认封面源配置。
+     * - [MODE_PRESET]：使用预设书源（[presetDefaultCoverSourceName]）
+     * - [MODE_SOURCE]：使用用户选定的书源（[sourceUrl] / [sourceName]）
+     * - [MODE_RULE]：不使用书源，回退到「封面规则」（搜索 URL + JS 规则）
+     */
+    @Keep
+    data class DefaultCoverSource(
+        val mode: String = MODE_PRESET,
+        val sourceUrl: String = "",
+        val sourceName: String = "",
+    ) {
+        companion object {
+            const val MODE_PRESET = "preset"
+            const val MODE_SOURCE = "source"
+            const val MODE_RULE = "rule"
+        }
+    }
+
+    fun getDefaultCoverSource(): DefaultCoverSource {
+        return GSON.fromJsonObject<DefaultCoverSource>(CacheManager.get(defaultCoverSourceKey))
+            .getOrNull() ?: DefaultCoverSource()
+    }
+
+    fun saveDefaultCoverSource(config: DefaultCoverSource) {
+        if (config == DefaultCoverSource()) {
+            delDefaultCoverSource()
+        } else {
+            CacheManager.put(defaultCoverSourceKey, GSON.toJson(config))
+        }
+    }
+
+    fun delDefaultCoverSource() {
+        CacheManager.delete(defaultCoverSourceKey)
+    }
+
     suspend fun searchCover(book: Book): CoverSearchResult {
+        val config = getDefaultCoverSource()
+        return if (config.mode == DefaultCoverSource.MODE_RULE) {
+            searchCoverByRule(book)
+        } else {
+            searchCoverByBookSource(book, config)
+        }
+    }
+
+    private suspend fun searchCoverByBookSource(
+        book: Book,
+        config: DefaultCoverSource,
+    ): CoverSearchResult {
+        val presetMode = config.mode != DefaultCoverSource.MODE_SOURCE
+        val source = withContext(Dispatchers.IO) {
+            if (presetMode) {
+                bookSourceDao.getBookSourceByName(presetDefaultCoverSourceName)
+            } else {
+                bookSourceDao.getBookSource(config.sourceUrl)
+            }
+        }
+        val displayName = if (presetMode) {
+            presetDefaultCoverSourceName
+        } else {
+            config.sourceName.ifBlank { config.sourceUrl }
+        }
+        if (source == null) {
+            return CoverSearchResult.InvalidSource("书源「$displayName」不存在或已被删除")
+        }
+        if (!source.enabled) {
+            return CoverSearchResult.InvalidSource("书源「${source.bookSourceName}」已被禁用")
+        }
+        if (source.getSearchRule().coverUrl.isNullOrBlank()) {
+            return CoverSearchResult.InvalidSource("书源「${source.bookSourceName}」的搜索规则没有封面字段")
+        }
+        val author = book.author.replace(AppPattern.authorRegex, "").trim()
+        val searchBooks = try {
+            withTimeoutOrNull(sourceSearchTimeoutMs) {
+                WebBook.searchBookAwait(source, book.name, shouldBreak = { it > 0 })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            return CoverSearchResult.Failed(e.localizedMessage ?: e.javaClass.simpleName)
+        }
+        if (searchBooks == null) {
+            return CoverSearchResult.Failed("搜索超时")
+        }
+        val matched = searchBooks.firstOrNull {
+            it.name == book.name &&
+                it.author.replace(AppPattern.authorRegex, "").trim() == author &&
+                !it.coverUrl.isNullOrBlank()
+        } ?: searchBooks.firstOrNull {
+            it.name == book.name && !it.coverUrl.isNullOrBlank()
+        }
+        val coverUrl = matched?.coverUrl?.trim()
+        return if (coverUrl.isNullOrBlank()) {
+            CoverSearchResult.NotFound
+        } else {
+            CoverSearchResult.Found(coverUrl)
+        }
+    }
+
+    private suspend fun searchCoverByRule(book: Book): CoverSearchResult {
         val config = getCoverRule()
         if (!config.enable) return CoverSearchResult.Disabled
         val validation = CoverRuleValidator.validate(config.searchUrl, config.coverRule)

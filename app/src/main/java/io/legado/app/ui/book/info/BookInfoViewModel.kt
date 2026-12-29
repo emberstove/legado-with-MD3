@@ -1289,6 +1289,13 @@ class BookInfoViewModel(
                         AppLog.put("默认封面源无效：$detail")
                         coverPrompt = context.getString(R.string.cover_rule_invalid, detail)
                     }
+                    is BookCover.CoverSearchResult.InvalidSource -> {
+                        AppLog.put("默认封面源无效：${result.reason}")
+                        coverPrompt = context.getString(
+                            R.string.default_cover_source_invalid,
+                            result.reason
+                        )
+                    }
                     is BookCover.CoverSearchResult.Failed -> {
                         AppLog.put("默认封面源加载失败：${result.reason}")
                         coverPrompt = context.getString(R.string.cover_rule_load_failed, result.reason)

@@ -1794,6 +1794,12 @@
     <string name="cover_rule_syntax_error">封面規則語法有誤：%1$s</string>
     <string name="cover_rule_invalid">預設封面源無效：%1$s。請到 封面設定 → 封面規則 檢查</string>
     <string name="cover_rule_load_failed">預設封面源載入失敗：%1$s</string>
+    <string name="default_cover_source">預設封面源</string>
+    <string name="default_cover_source_summary">進入詳情頁時，無封面書籍自動使用所選書源取得封面</string>
+    <string name="default_cover_source_use_rule">不使用書源（改用封面規則）</string>
+    <string name="default_cover_source_preset">預設：%1$s</string>
+    <string name="default_cover_source_missing">%1$s（已停用或不存在）</string>
+    <string name="default_cover_source_invalid">預設封面源無效：%1$s。請到 封面設定 → 預設封面源 重新選擇</string>
     <string name="custom_tip">自訂範本</string>
     <string name="custom_tip_template_hint">使用佔位符，如 {BookName}、{ChapterTitle}…</string>
     <string name="custom_tip_invalid">範本包含未知佔位符</string>

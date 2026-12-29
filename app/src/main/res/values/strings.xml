@@ -1440,6 +1440,12 @@
     <string name="cover_rule_syntax_error">Cover rule syntax error: %1$s</string>
     <string name="cover_rule_invalid">Default cover source is invalid: %1$s. Check Cover settings → Cover Rules</string>
     <string name="cover_rule_load_failed">Failed to load the default cover source: %1$s</string>
+    <string name="default_cover_source">Default cover source</string>
+    <string name="default_cover_source_summary">When opening book details, books without a cover automatically fetch one from the selected book source</string>
+    <string name="default_cover_source_use_rule">Do not use a book source (use cover rule instead)</string>
+    <string name="default_cover_source_preset">Preset: %1$s</string>
+    <string name="default_cover_source_missing">%1$s (disabled or missing)</string>
+    <string name="default_cover_source_invalid">Invalid default cover source: %1$s. Go to Cover settings → Default cover source to choose again</string>
     <string name="cover_selected_images_count">%1$d images selected</string>
     <string name="scroll_to_dur_source">Navigate to the current book source</string>
     <string name="sys_tts_config">System tts Settings</string>

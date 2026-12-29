@@ -3,6 +3,8 @@ package io.legado.app.ui.config.coverConfig
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
+import io.legado.app.data.repository.SearchRepository
+import io.legado.app.domain.gateway.BookSearchGateway
 import io.legado.app.domain.gateway.CoverSettingsGateway
 import io.legado.app.domain.model.settings.CoverSettings
 import io.legado.app.domain.usecase.CoverAlbumUseCase
@@ -23,6 +25,8 @@ import splitties.init.appCtx
 class CoverConfigViewModel(
     private val coverAlbumUseCase: CoverAlbumUseCase,
     private val settingsGateway: CoverSettingsGateway,
+    private val searchRepository: SearchRepository,
+    private val bookSearchGateway: BookSearchGateway,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -50,6 +54,17 @@ class CoverConfigViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            searchRepository.enabledSources.collect { parts ->
+                val sources = parts.map { CoverSourceOptionUi(it.bookSourceName, it.bookSourceUrl) }
+                _uiState.update {
+                    it.copy(
+                        defaultCoverSource = it.defaultCoverSource.copy(sources = sources)
+                    )
+                }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) { refreshDefaultCoverSource() }
     }
 
     fun onIntent(intent: CoverConfigIntent) {
@@ -88,7 +103,18 @@ class CoverConfigViewModel(
                 updateSettings { it.copy(shadowColorDark = intent.value) }
             is CoverConfigIntent.ShowSheet -> {
                 _uiState.update { it.copy(activeSheet = intent.sheet) }
-                if (intent.sheet == CoverConfigSheet.Rule) loadRule()
+                when (intent.sheet) {
+                    CoverConfigSheet.Rule -> loadRule()
+                    CoverConfigSheet.Source -> viewModelScope.launch(Dispatchers.IO) {
+                        refreshDefaultCoverSource()
+                        _uiState.update {
+                            it.copy(
+                                defaultCoverSource = it.defaultCoverSource.copy(query = "")
+                            )
+                        }
+                    }
+                    else -> Unit
+                }
             }
             CoverConfigIntent.DismissSheet ->
                 _uiState.update { it.copy(activeSheet = null) }
@@ -111,6 +137,75 @@ class CoverConfigViewModel(
                 _effects.tryEmit(CoverConfigEffect.ShowToast(R.string.restore_default))
             }
             CoverConfigIntent.SaveRule -> saveRule()
+            is CoverConfigIntent.SetSourceQuery ->
+                _uiState.update {
+                    it.copy(
+                        defaultCoverSource = it.defaultCoverSource.copy(query = intent.value)
+                    )
+                }
+            is CoverConfigIntent.SelectCoverSource ->
+                saveDefaultCoverSource(intent.url, preset = false)
+            CoverConfigIntent.RestorePresetCoverSource ->
+                saveDefaultCoverSource(null, preset = true)
+        }
+    }
+
+    private suspend fun refreshDefaultCoverSource() {
+        val config = BookCover.getDefaultCoverSource()
+        val presetSource = if (config.mode == BookCover.DefaultCoverSource.MODE_PRESET) {
+            bookSearchGateway.getBookSourceByName(BookCover.presetDefaultCoverSourceName)
+        } else {
+            null
+        }
+        val label = when (config.mode) {
+            BookCover.DefaultCoverSource.MODE_RULE ->
+                appCtx.getString(R.string.default_cover_source_use_rule)
+            BookCover.DefaultCoverSource.MODE_SOURCE ->
+                config.sourceName.ifBlank { config.sourceUrl }
+            else -> BookCover.presetDefaultCoverSourceName
+        }
+        val selectedUrl = when (config.mode) {
+            BookCover.DefaultCoverSource.MODE_SOURCE -> config.sourceUrl
+            BookCover.DefaultCoverSource.MODE_PRESET -> presetSource?.bookSourceUrl ?: ""
+            else -> ""
+        }
+        val selectedName = when (config.mode) {
+            BookCover.DefaultCoverSource.MODE_SOURCE -> config.sourceName
+            BookCover.DefaultCoverSource.MODE_PRESET -> BookCover.presetDefaultCoverSourceName
+            else -> ""
+        }
+        _uiState.update {
+            it.copy(
+                defaultCoverSource = it.defaultCoverSource.copy(
+                    mode = config.mode,
+                    selectedUrl = selectedUrl,
+                    selectedName = selectedName,
+                    displayLabel = label,
+                )
+            )
+        }
+    }
+
+    private fun saveDefaultCoverSource(url: String?, preset: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val config = when {
+                preset -> BookCover.DefaultCoverSource()
+                url == null -> BookCover.DefaultCoverSource(
+                    mode = BookCover.DefaultCoverSource.MODE_RULE
+                )
+                else -> {
+                    val name = _uiState.value.defaultCoverSource.sources
+                        .firstOrNull { it.url == url }?.name ?: url
+                    BookCover.DefaultCoverSource(
+                        mode = BookCover.DefaultCoverSource.MODE_SOURCE,
+                        sourceUrl = url,
+                        sourceName = name,
+                    )
+                }
+            }
+            BookCover.saveDefaultCoverSource(config)
+            refreshDefaultCoverSource()
+            _uiState.update { it.copy(activeSheet = null) }
         }
     }
 
