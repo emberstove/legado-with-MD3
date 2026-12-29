@@ -1,6 +1,7 @@
 package io.legado.app.ui.widget.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,8 +86,16 @@ fun ReorderableConfigList(
             modifier = Modifier.weight(1f, fill = false),
         ) {
             itemsIndexed(entries, key = { _, item -> item.id }) { index, entry ->
-                ReorderableItem(reorderState, key = entry.id) { dragging ->
-                    val elevation by animateDpAsState(if (dragging) 4.dp else 0.dp)
+                ReorderableItem(
+                    reorderState,
+                    key = entry.id,
+                    animateItemModifier = stableReorderItemAnimation(),
+                ) { dragging ->
+                    val elevation by animateDpAsState(
+                        targetValue = if (dragging) 4.dp else 0.dp,
+                        animationSpec = tween(durationMillis = 120),
+                        label = "dragElevation",
+                    )
                     NormalCard(
                         elevation = elevation,
                         cornerRadius = 12.dp,

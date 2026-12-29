@@ -69,6 +69,7 @@ import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.progressIndicator.AppCircularProgressIndicator
 import io.legado.app.ui.widget.components.reorderAccessibility
+import io.legado.app.ui.widget.components.stableReorderItemAnimation
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import io.legado.app.ui.widget.components.text.AppText
 import kotlinx.collections.immutable.ImmutableList
@@ -320,7 +321,11 @@ private fun ReplaceRulesPage(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(rules, key = { it.id }) { rule ->
-                    ReorderableItem(reorderState, key = rule.id) { _ ->
+                    ReorderableItem(
+                        reorderState,
+                        key = rule.id,
+                        animateItemModifier = stableReorderItemAnimation(),
+                    ) { _ ->
                         ReplaceRuleItem(
                             rule = rule,
                             onIntent = onIntent,

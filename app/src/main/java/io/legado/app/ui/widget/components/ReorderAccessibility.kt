@@ -1,5 +1,7 @@
 package io.legado.app.ui.widget.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -9,6 +11,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import io.legado.app.R
+import ui.feice.mochi.list.MochiLazyItemDefaults
 
 @Composable
 fun Modifier.reorderAccessibility(
@@ -43,3 +46,15 @@ fun Modifier.reorderAccessibility(
         }
     }
 }
+
+/**
+ * 拖拽排序换位时使用的无回弹位移动画：只补间位置，不做淡入淡出，
+ * 避免连续换位时多条带回弹的弹簧叠加导致条目来回弹跳。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun LazyItemScope.stableReorderItemAnimation(): Modifier = Modifier.animateItem(
+    fadeInSpec = null,
+    placementSpec = MochiLazyItemDefaults.Placement,
+    fadeOutSpec = null,
+)

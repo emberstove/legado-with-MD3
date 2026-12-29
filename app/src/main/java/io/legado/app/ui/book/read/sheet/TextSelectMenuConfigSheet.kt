@@ -2,6 +2,7 @@ package io.legado.app.ui.book.read.sheet
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.reorderAccessibility
+import io.legado.app.ui.widget.components.stableReorderItemAnimation
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
@@ -177,13 +179,20 @@ fun TextSelectMenuConfigSheet(
 
                 if (group1Expanded) {
                     itemsIndexed(group1Items, key = { _, item -> item.uniqueId }) { index, item ->
-                        ReorderableItem(reorderableState, key = item.uniqueId) { isDragging ->
-                            val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                        ReorderableItem(
+                            reorderableState,
+                            key = item.uniqueId,
+                            animateItemModifier = stableReorderItemAnimation(),
+                        ) { isDragging ->
+                            val elevation by animateDpAsState(
+                                targetValue = if (isDragging) 4.dp else 0.dp,
+                                animationSpec = tween(durationMillis = 120),
+                                label = "dragElevation",
+                            )
                             NormalCard(
                                 elevation = elevation,
                                 cornerRadius = 12.dp,
                                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.animateItem()
                             ) {
                                 SelectMenuItemRow(
                                     item = item,
@@ -231,13 +240,20 @@ fun TextSelectMenuConfigSheet(
 
                 if (group2Expanded) {
                     itemsIndexed(group2Items, key = { _, item -> item.uniqueId }) { index, item ->
-                        ReorderableItem(reorderableState, key = item.uniqueId) { isDragging ->
-                            val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                        ReorderableItem(
+                            reorderableState,
+                            key = item.uniqueId,
+                            animateItemModifier = stableReorderItemAnimation(),
+                        ) { isDragging ->
+                            val elevation by animateDpAsState(
+                                targetValue = if (isDragging) 4.dp else 0.dp,
+                                animationSpec = tween(durationMillis = 120),
+                                label = "dragElevation",
+                            )
                             NormalCard(
                                 elevation = elevation,
                                 cornerRadius = 12.dp,
                                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.animateItem()
                             ) {
                                 SelectMenuItemRow(
                                     item = item,
