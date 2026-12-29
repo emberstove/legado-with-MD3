@@ -23,6 +23,10 @@ object CoverSourceMatcher {
     /** 冲突判定时最高分需要领先次高分的最小差值。 */
     const val CONFLICT_MARGIN = 0.05
 
+    /** 将阈值收敛到 [MIN_THRESHOLD]..[MAX_THRESHOLD]，供匹配、存储与界面共用。 */
+    fun normalizeThreshold(value: Float): Float =
+        value.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)
+
     private const val TITLE_WEIGHT = 0.75
     private const val AUTHOR_WEIGHT = 0.25
     private const val MISSING_AUTHOR_FACTOR = 0.95
@@ -92,7 +96,10 @@ object CoverSourceMatcher {
         candidates: List<RawCandidate>,
         options: Options = Options(),
     ): Result {
-        val usable = candidates.filter { it.coverUrl.isNotBlank() }
+        val usable = candidates.mapNotNull { raw ->
+            val coverUrl = raw.coverUrl.trim()
+            if (coverUrl.isEmpty()) null else raw.copy(coverUrl = coverUrl)
+        }
         if (usable.isEmpty()) return Result.NotFound
 
         val targetAuthor = bookAuthor.replace(AppPattern.authorRegex, "").trim()
@@ -113,7 +120,7 @@ object CoverSourceMatcher {
             val candidate = Candidate(
                 name = raw.name,
                 author = raw.author,
-                coverUrl = raw.coverUrl.trim(),
+                coverUrl = raw.coverUrl,
                 score = 1.0,
                 titleScore = 1.0,
                 authorScore = if (exactBoth) 1.0 else null,
@@ -126,16 +133,18 @@ object CoverSourceMatcher {
         // 2) 模糊匹配：仅在无精确匹配且启用时生效。
         if (!options.fuzzyEnabled) return Result.NotFound
 
-        val threshold = options.threshold.toDouble().coerceIn(MIN_THRESHOLD.toDouble(), MAX_THRESHOLD.toDouble())
+        val threshold = normalizeThreshold(options.threshold).toDouble()
         val normTargetTitle = normalizeTitle(bookName)
         val normTargetAuthor = normalizeAuthor(bookAuthor)
         if (normTargetTitle.isEmpty()) return Result.NotFound
+        val targetTitle = TargetText(normTargetTitle)
+        val targetAuthorText = TargetText(normTargetAuthor)
 
         val scored = usable.mapIndexedNotNull { index, raw ->
-            val titleScore = textSimilarity(normTargetTitle, normalizeTitle(raw.name))
+            val titleScore = textSimilarity(targetTitle, normalizeTitle(raw.name))
             val candAuthor = normalizeAuthor(raw.author)
-            val authorScore = if (normTargetAuthor.isNotEmpty() && candAuthor.isNotEmpty()) {
-                textSimilarity(normTargetAuthor, candAuthor)
+            val authorScore = if (targetAuthorText.normalized.isNotEmpty() && candAuthor.isNotEmpty()) {
+                textSimilarity(targetAuthorText, candAuthor)
             } else {
                 null
             }
@@ -152,7 +161,7 @@ object CoverSourceMatcher {
                     candidate = Candidate(
                         name = raw.name,
                         author = raw.author,
-                        coverUrl = raw.coverUrl.trim(),
+                        coverUrl = raw.coverUrl,
                         score = score,
                         titleScore = titleScore,
                         authorScore = authorScore,
@@ -203,6 +212,12 @@ object CoverSourceMatcher {
         val candidate: Candidate,
     )
 
+    /** 预计算目标串的归一化结果与 bigram 计数，避免对每个候选重复构建目标侧。 */
+    private class TargetText(val normalized: String) {
+        val bigrams: Map<String, Int> =
+            if (normalized.length >= 2) countBigrams(normalized) else emptyMap()
+    }
+
     /** 书名归一化：全角转半角、小写、去常见站点噪声词与标点空白。 */
     internal fun normalizeTitle(title: String): String {
         val nfkc = Normalizer.normalize(title, Normalizer.Form.NFKC).lowercase()
@@ -221,11 +236,12 @@ object CoverSourceMatcher {
      * 文本相似度：归一化 Levenshtein 比率与二元字符 Dice 系数的均值，范围 0..1。
      * 两者各占一半，兼顾单字差异与字序/长度差异。
      */
-    internal fun textSimilarity(a: String, b: String): Double {
-        if (a == b) return if (a.isEmpty()) 0.0 else 1.0
-        if (a.isEmpty() || b.isEmpty()) return 0.0
-        val lev = 1.0 - levenshtein(a, b).toDouble() / max(a.length, b.length)
-        val dice = if (a.length < 2 || b.length < 2) lev else bigramDice(a, b)
+    private fun textSimilarity(target: TargetText, other: String): Double {
+        val a = target.normalized
+        if (a == other) return if (a.isEmpty()) 0.0 else 1.0
+        if (a.isEmpty() || other.isEmpty()) return 0.0
+        val lev = 1.0 - levenshtein(a, other).toDouble() / max(a.length, other.length)
+        val dice = if (a.length < 2 || other.length < 2) lev else bigramDice(target, other)
         return (lev * 0.5 + dice * 0.5).coerceIn(0.0, 1.0)
     }
 
@@ -248,23 +264,23 @@ object CoverSourceMatcher {
         return prev[b.length]
     }
 
-    private fun bigramDice(a: String, b: String): Double {
-        val mapA = HashMap<String, Int>()
-        for (i in 0 until a.length - 1) {
-            val key = a.substring(i, i + 2)
-            mapA[key] = (mapA[key] ?: 0) + 1
+    private fun countBigrams(text: String): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        for (i in 0 until text.length - 1) {
+            val key = text.substring(i, i + 2)
+            counts[key] = (counts[key] ?: 0) + 1
         }
-        val mapB = HashMap<String, Int>()
-        for (i in 0 until b.length - 1) {
-            val key = b.substring(i, i + 2)
-            mapB[key] = (mapB[key] ?: 0) + 1
-        }
+        return counts
+    }
+
+    private fun bigramDice(target: TargetText, other: String): Double {
+        val otherBigrams = countBigrams(other)
         var common = 0
-        for ((key, countA) in mapA) {
-            val countB = mapB[key] ?: continue
+        for ((key, countA) in target.bigrams) {
+            val countB = otherBigrams[key] ?: continue
             common += minOf(countA, countB)
         }
-        val total = (a.length - 1) + (b.length - 1)
+        val total = (target.normalized.length - 1) + (other.length - 1)
         return if (total == 0) 0.0 else 2.0 * common / total
     }
 

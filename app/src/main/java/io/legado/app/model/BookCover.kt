@@ -310,10 +310,7 @@ object BookCover : KoinComponent {
 
     fun saveCoverMatchConfig(config: CoverMatchConfig) {
         val normalized = config.copy(
-            threshold = config.threshold.coerceIn(
-                CoverSourceMatcher.MIN_THRESHOLD,
-                CoverSourceMatcher.MAX_THRESHOLD,
-            ),
+            threshold = CoverSourceMatcher.normalizeThreshold(config.threshold),
             conflictStrategy = CoverSourceMatcher.ConflictStrategy.fromKey(config.conflictStrategy).key,
         )
         if (normalized == CoverMatchConfig()) {

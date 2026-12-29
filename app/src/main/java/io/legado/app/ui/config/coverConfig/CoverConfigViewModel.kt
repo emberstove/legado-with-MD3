@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import splitties.init.appCtx
 
 class CoverConfigViewModel(
@@ -37,6 +39,9 @@ class CoverConfigViewModel(
 
     private val _effects = MutableSharedFlow<CoverConfigEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
+
+    /** 串行化封面匹配配置的读写，避免快速切换时旧快照覆盖新值。 */
+    private val matchConfigMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -164,17 +169,15 @@ class CoverConfigViewModel(
                 _uiState.update {
                     it.copy(
                         match = it.match.copy(
-                            threshold = intent.value.coerceIn(
-                                CoverSourceMatcher.MIN_THRESHOLD,
-                                CoverSourceMatcher.MAX_THRESHOLD,
-                            )
+                            threshold = CoverSourceMatcher.normalizeThreshold(intent.value)
                         )
                     )
                 }
             }
             is CoverConfigIntent.SetMatchConflictStrategy -> {
+                val strategyKey = CoverSourceMatcher.ConflictStrategy.fromKey(intent.key).key
                 _uiState.update {
-                    it.copy(match = it.match.copy(conflictStrategy = intent.key))
+                    it.copy(match = it.match.copy(conflictStrategy = strategyKey))
                 }
                 persistMatchConfig()
             }
@@ -182,8 +185,8 @@ class CoverConfigViewModel(
         }
     }
 
-    private fun refreshMatchConfig() {
-        val config = BookCover.getCoverMatchConfig()
+    private suspend fun refreshMatchConfig() {
+        val config = matchConfigMutex.withLock { BookCover.getCoverMatchConfig() }
         _uiState.update {
             it.copy(
                 match = CoverMatchUiState(
@@ -196,15 +199,17 @@ class CoverConfigViewModel(
     }
 
     private fun persistMatchConfig() {
-        val state = _uiState.value.match
         viewModelScope.launch(Dispatchers.IO) {
-            BookCover.saveCoverMatchConfig(
-                BookCover.CoverMatchConfig(
-                    enabled = state.enabled,
-                    threshold = state.threshold,
-                    conflictStrategy = state.conflictStrategy,
+            matchConfigMutex.withLock {
+                val state = _uiState.value.match
+                BookCover.saveCoverMatchConfig(
+                    BookCover.CoverMatchConfig(
+                        enabled = state.enabled,
+                        threshold = state.threshold,
+                        conflictStrategy = state.conflictStrategy,
+                    )
                 )
-            )
+            }
         }
     }
 

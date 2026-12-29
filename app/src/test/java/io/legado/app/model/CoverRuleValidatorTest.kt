@@ -81,7 +81,7 @@ class CoverRuleValidatorTest {
             CoverRuleValidator.Result.Valid,
             CoverRuleValidator.validate(
                 "https://example.test/search",
-                "@js:let [a, b] = [1, 2]; const f = x => \${x}; f(a + b)",
+                "@js:let [a, b] = [1, 2]; const f = x => `\${x}`; f(a + b)",
             ),
         )
         // 非 JS 规则（CSS/JSONPath 等）无法静态校验，放行交给运行时

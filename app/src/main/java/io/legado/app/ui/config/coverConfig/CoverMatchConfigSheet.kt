@@ -1,5 +1,6 @@
 package io.legado.app.ui.config.coverConfig
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,47 +81,39 @@ fun CoverMatchConfigSheet(
                 style = LegadoTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            MatchStrategyOption(
-                title = stringResource(R.string.cover_match_conflict_best_score),
-                summary = stringResource(R.string.cover_match_conflict_best_score_summary),
-                selected = state.conflictStrategy == CoverSourceMatcher.ConflictStrategy.BEST_SCORE.key,
-                enabled = state.enabled,
-                onClick = {
-                    onIntent(
-                        CoverConfigIntent.SetMatchConflictStrategy(
-                            CoverSourceMatcher.ConflictStrategy.BEST_SCORE.key
-                        )
-                    )
-                },
-            )
-            MatchStrategyOption(
-                title = stringResource(R.string.cover_match_conflict_require_margin),
-                summary = stringResource(R.string.cover_match_conflict_require_margin_summary),
-                selected = state.conflictStrategy == CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN.key,
-                enabled = state.enabled,
-                onClick = {
-                    onIntent(
-                        CoverConfigIntent.SetMatchConflictStrategy(
-                            CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN.key
-                        )
-                    )
-                },
-            )
-            MatchStrategyOption(
-                title = stringResource(R.string.cover_match_conflict_strict_author),
-                summary = stringResource(R.string.cover_match_conflict_strict_author_summary),
-                selected = state.conflictStrategy == CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR.key,
-                enabled = state.enabled,
-                onClick = {
-                    onIntent(
-                        CoverConfigIntent.SetMatchConflictStrategy(
-                            CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR.key
-                        )
-                    )
-                },
-            )
+            CoverSourceMatcher.ConflictStrategy.entries.forEach { strategy ->
+                MatchStrategyOption(
+                    title = stringResource(strategy.titleRes()),
+                    summary = stringResource(strategy.summaryRes()),
+                    selected = state.conflictStrategy == strategy.key,
+                    enabled = state.enabled,
+                    onClick = {
+                        onIntent(CoverConfigIntent.SetMatchConflictStrategy(strategy.key))
+                    },
+                )
+            }
         }
     }
+}
+
+@StringRes
+internal fun CoverSourceMatcher.ConflictStrategy.titleRes(): Int = when (this) {
+    CoverSourceMatcher.ConflictStrategy.BEST_SCORE ->
+        R.string.cover_match_conflict_best_score
+    CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN ->
+        R.string.cover_match_conflict_require_margin
+    CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR ->
+        R.string.cover_match_conflict_strict_author
+}
+
+@StringRes
+internal fun CoverSourceMatcher.ConflictStrategy.summaryRes(): Int = when (this) {
+    CoverSourceMatcher.ConflictStrategy.BEST_SCORE ->
+        R.string.cover_match_conflict_best_score_summary
+    CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN ->
+        R.string.cover_match_conflict_require_margin_summary
+    CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR ->
+        R.string.cover_match_conflict_strict_author_summary
 }
 
 @Composable

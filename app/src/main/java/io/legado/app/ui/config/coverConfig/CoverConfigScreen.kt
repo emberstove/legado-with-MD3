@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import io.legado.app.model.CoverSourceMatcher
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
@@ -119,13 +120,9 @@ fun CoverConfigScreen(
 
                 SearchableSetting("cover.cover_match") {
                     val match = state.match
-                    val strategyLabel = when (match.conflictStrategy) {
-                        io.legado.app.model.CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN.key ->
-                            stringResource(R.string.cover_match_conflict_require_margin)
-                        io.legado.app.model.CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR.key ->
-                            stringResource(R.string.cover_match_conflict_strict_author)
-                        else -> stringResource(R.string.cover_match_conflict_best_score)
-                    }
+                    val strategyLabel = stringResource(
+                        CoverSourceMatcher.ConflictStrategy.fromKey(match.conflictStrategy).titleRes()
+                    )
                     val description = if (match.enabled) {
                         stringResource(
                             R.string.cover_match_summary_value,

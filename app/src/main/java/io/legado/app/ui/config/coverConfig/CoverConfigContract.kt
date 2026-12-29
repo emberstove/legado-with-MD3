@@ -2,6 +2,7 @@ package io.legado.app.ui.config.coverConfig
 
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.model.settings.CoverSettings
+import io.legado.app.model.CoverSourceMatcher
 
 @Stable
 data class CoverConfigUiState(
@@ -16,8 +17,8 @@ data class CoverConfigUiState(
 @Stable
 data class CoverMatchUiState(
     val enabled: Boolean = true,
-    val threshold: Float = 0.80f,
-    val conflictStrategy: String = "best_score",
+    val threshold: Float = CoverSourceMatcher.DEFAULT_THRESHOLD,
+    val conflictStrategy: String = CoverSourceMatcher.ConflictStrategy.BEST_SCORE.key,
 )
 
 @Stable
