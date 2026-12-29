@@ -54,6 +54,7 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
@@ -377,6 +378,7 @@ private fun BookInfoScreenContent(
                 state = state,
                 onMenuAction = { onIntent(BookInfoIntent.MenuAction(it)) },
                 onConvertToLocal = onConvertToLocal,
+                onDeleteClick = { onIntent(BookInfoIntent.ShelfClick) },
                 onBackPressed = onBack,
                 scrollBehavior = scrollBehavior,
             )
@@ -838,6 +840,7 @@ private fun BookInfoTransparentTopAppBar(
     state: BookInfoUiState,
     onMenuAction: (BookInfoMenuAction) -> Unit,
     onConvertToLocal: () -> Unit,
+    onDeleteClick: () -> Unit,
     onBackPressed: () -> Unit,
     scrollBehavior: GlassTopAppBarScrollBehavior,
 ) {
@@ -866,6 +869,7 @@ private fun BookInfoTransparentTopAppBar(
                 state = state,
                 onMenuAction = onMenuAction,
                 onConvertToLocal = onConvertToLocal,
+                onDeleteClick = onDeleteClick,
             )
         }
         MiuixNativeTopBar(
@@ -906,6 +910,7 @@ private fun BookInfoTransparentTopAppBar(
                             state = state,
                             onMenuAction = onMenuAction,
                             onConvertToLocal = onConvertToLocal,
+                            onDeleteClick = onDeleteClick,
                         )
                     }
                 }
@@ -996,6 +1001,7 @@ private fun BookInfoTopBarActions(
     state: BookInfoUiState,
     onMenuAction: (BookInfoMenuAction) -> Unit,
     onConvertToLocal: () -> Unit,
+    onDeleteClick: () -> Unit,
 ) {
     // 未验证时只留返回：编辑/分享/更多都会导出真实书信息
     if (state.privateLocked) return
@@ -1018,6 +1024,13 @@ private fun BookInfoTopBarActions(
         imageVector = Icons.Default.Share,
         contentDescription = stringResource(R.string.share)
     )
+    if (state.inBookshelf) {
+        TopBarActionButton(
+            onClick = onDeleteClick,
+            imageVector = Icons.Default.Delete,
+            contentDescription = stringResource(R.string.delete),
+        )
+    }
     BookInfoOverflowAction(
         state = state,
         onMenuAction = onMenuAction,
@@ -1615,34 +1628,12 @@ private fun BookInfoActions(
     onSourceClick: () -> Unit,
     onReadRecordClick: () -> Unit,
 ) {
-    var awaitingShelfAddition by rememberSaveable { mutableStateOf(false) }
-    var showShelfRemoveHint by rememberSaveable { mutableStateOf(false) }
-    var showLongPressGroupHint by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(inBookshelf) {
-        if (awaitingShelfAddition && inBookshelf) {
-            awaitingShelfAddition = false
-            showShelfRemoveHint = true
-            delay(1000)
-            showShelfRemoveHint = false
-            showLongPressGroupHint = true
-            delay(1000)
-            showLongPressGroupHint = false
-        } else if (!inBookshelf) {
-            awaitingShelfAddition = false
-            showShelfRemoveHint = false
-            showLongPressGroupHint = false
-        }
-    }
-
     // 未入架但书架里已有同作品副本时，把书架按钮标成冲突态：点击会弹冲突 Sheet，
     // 提前告诉用户这一步要问「共存还是迁移」。
-    // 已入架时按钮不高亮：可做的事情（副本 / 分组 / 删除）改由点击后的删除 Sheet 给出。
+    // 已入架时这张卡片原地改为「设置分组」，删除书籍独立为右上角垃圾桶按钮。
     val conflictHighlight = !inBookshelf && hasShelfDuplicates
     val shelfLabel = when {
-        showShelfRemoveHint -> stringResource(R.string.click_to_remove)
-        showLongPressGroupHint -> stringResource(R.string.long_press_group)
-        inBookshelf -> stringResource(R.string.already_in_bookshelf)
+        inBookshelf -> stringResource(R.string.change_group)
         conflictHighlight -> stringResource(R.string.bookshelf_conflict_hint)
         else -> stringResource(R.string.add_to_bookshelf)
     }
@@ -1662,7 +1653,7 @@ private fun BookInfoActions(
             modifier = Modifier.weight(1f),
             icon = when {
                 conflictHighlight -> Icons.Default.Shuffle
-                inBookshelf -> Icons.Outlined.Book
+                inBookshelf -> Icons.Default.Group
                 else -> Icons.Default.BookmarkAdd
             },
             label = shelfLabel,
@@ -1677,17 +1668,7 @@ private fun BookInfoActions(
             } else {
                 LegadoTheme.colorScheme.onSurface
             },
-            onLongClick = onGroupClick,
-            onClick = {
-                if (!inBookshelf) {
-                    awaitingShelfAddition = true
-                } else {
-                    awaitingShelfAddition = false
-                    showShelfRemoveHint = false
-                    showLongPressGroupHint = false
-                }
-                onShelfClick()
-            },
+            onClick = if (inBookshelf) onGroupClick else onShelfClick,
         )
         BookInfoActionCard(
             modifier = Modifier.weight(1f),
