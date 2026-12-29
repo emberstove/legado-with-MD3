@@ -19,7 +19,10 @@ object AppLog {
      * 同一毫秒内重复上报的消息会有完全相同的 `(timestamp, message)`，
      * 消费方不能拿这两项当唯一标识（朗读日志页的 key 编号见 `ttsLogKeys`）。
      */
-    val logs get() = mLogs.toList()
+    val logs get() = logsSnapshot()
+
+    @Synchronized
+    private fun logsSnapshot() = mLogs.toList()
 
     @Synchronized
     fun put(message: String?, throwable: Throwable? = null, toast: Boolean = false) {
@@ -27,7 +30,7 @@ object AppLog {
         if (toast) {
             appCtx.toastOnUi(message)
         }
-        if (mLogs.size > 100) {
+        if (mLogs.size >= 100) {
             mLogs.removeLastOrNull()
         }
         if (throwable == null) {
@@ -48,7 +51,7 @@ object AppLog {
         if (toast) {
             appCtx.toastOnUi(message)
         }
-        if (mLogs.size > 100) {
+        if (mLogs.size >= 100) {
             mLogs.removeLastOrNull()
         }
         mLogs.add(0, Triple(System.currentTimeMillis(), message, throwable))

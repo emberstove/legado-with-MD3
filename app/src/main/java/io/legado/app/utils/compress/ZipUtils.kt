@@ -238,7 +238,10 @@ object ZipUtils {
         while (zipInputStream.nextEntry.also { entry = it } != null) {
             val entryName = entry!!.name
             val entryFile = File(dir, entryName)
-            if (!entryFile.canonicalPath.startsWith(dir.canonicalPath)) {
+            val dirPath = dir.canonicalPath
+            val entryPath = entryFile.canonicalPath
+            // 允许条目指向根目录自身（如 "./"），其余必须落在 dir 之下，防止兄弟目录前缀绕过。
+            if (entryPath != dirPath && !entryPath.startsWith(dirPath + File.separator)) {
                 throw SecurityException("压缩文件只能解压到指定路径")
             }
             if (entry.isDirectory) {

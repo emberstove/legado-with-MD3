@@ -150,9 +150,16 @@ class WebService : BaseService() {
                 // ——————【修改结束】——————
             }
             "copyHostAddress" -> sendToClip(hostAddress)
-            "serve" -> if (useWakeLock) {
-                wakeLock.acquire()
-                wifiLock?.acquire()
+            "serve" -> {
+                if (useWakeLock) {
+                    wakeLock.acquire()
+                    wifiLock?.acquire()
+                }
+                // 服务被系统或用户停止后，端口仍在响应才走到这里：补启 HTTP 服务，
+                // 否则会停留在“正在启动”通知且端口无人监听。
+                if (ktorServer == null) {
+                    upWebServer()
+                }
             }
 
             else -> upWebServer()

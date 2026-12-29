@@ -15,7 +15,6 @@ import io.legado.app.help.readaloud.cast.CastAssignmentStore
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookProgress
-import io.legado.app.data.entities.BookSource
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.CacheManager
 import io.legado.app.help.book.BookHelp
@@ -37,6 +36,7 @@ import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.stackTraceStr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import org.koin.core.context.GlobalContext
 import java.io.File
@@ -47,10 +47,28 @@ object BookController {
 
     private val bookshelfGateway by lazy { GlobalContext.get().get<BookshelfSettingsGateway>() }
 
-    private lateinit var book: Book
-    private var bookSource: BookSource? = null
-    private var bookUrl: String = ""
     private val defaultCoverCache by lazy { WeakHashMap<Drawable, Bitmap>() }
+
+    /**
+     * /cover 只允许网络封面地址或应用自有目录内的本地封面（cover_cache、自定义封面等），
+     * 拒绝任意本地路径、content:// 与 file:// 等，避免被当作任意文件读取接口。
+     */
+    private fun isAllowedCoverPath(path: String): Boolean {
+        if (path.isBlank()) return false
+        if (path.startsWith("http://", true) || path.startsWith("https://", true)) return true
+        if (!path.startsWith("/")) return false
+        val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
+        val roots = listOfNotNull(
+            appCtx.filesDir,
+            appCtx.cacheDir,
+            appCtx.getExternalFilesDir(null),
+            appCtx.externalCacheDir,
+        )
+        return roots.any { root ->
+            val rootPath = runCatching { root.canonicalPath }.getOrNull() ?: return@any false
+            file.path == rootPath || file.path.startsWith(rootPath + File.separator)
+        }
+    }
 
     /**
      * 书架所有书籍
@@ -86,7 +104,7 @@ object BookController {
      */
     fun getCover(parameters: Map<String, List<String>>): ReturnData {
         val returnData = ReturnData()
-        val coverPath = parameters["path"]?.firstOrNull()
+        val coverPath = parameters["path"]?.firstOrNull()?.takeIf { isAllowedCoverPath(it) }
         val ftBitmap = ImageLoader.loadBitmap(appCtx, coverPath)
             .override(84, 112)
             .centerCrop()
@@ -121,12 +139,9 @@ object BookController {
         val src = parameters["path"]?.firstOrNull()
             ?: return returnData.setErrorMsg("图片链接为空")
         val width = parameters["width"]?.firstOrNull()?.toInt() ?: 640
-        if (this.bookUrl != bookUrl) {
-            this.book = appDb.bookDao.getBook(bookUrl)
-                ?: return returnData.setErrorMsg("bookUrl不对")
-            this.bookSource = appDb.bookSourceDao.getBookSource(book.origin)
-        }
-        this.bookUrl = bookUrl
+        val book = appDb.bookDao.getBook(bookUrl)
+            ?: return returnData.setErrorMsg("bookUrl不对")
+        val bookSource = appDb.bookSourceDao.getBookSource(book.origin)
         val bitmap = runBlocking {
             ImageProvider.cacheImage(book, src, bookSource)
             ImageProvider.loadReaderBitmap(book, src, bookSource, width)
@@ -205,14 +220,15 @@ object BookController {
             return returnData.setErrorMsg(appCtx.getString(R.string.local_manga_requires_reader))
         }
         val chapter = runBlocking {
-            var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-            var wait = 0
-            while (chapter == null && wait < 30) {
-                delay(1000)
-                chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-                wait++
+            // 硬上限 30 秒，章节出现即返回；超时返回 null 由下方统一报“未找到”。
+            withTimeoutOrNull(30_000L) {
+                var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
+                while (chapter == null) {
+                    delay(1000)
+                    chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
+                }
+                chapter
             }
-            chapter
         }
         if (book == null || chapter == null) {
             return returnData.setErrorMsg("未找到")

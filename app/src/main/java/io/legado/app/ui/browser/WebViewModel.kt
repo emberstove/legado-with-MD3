@@ -100,7 +100,8 @@ class WebViewModel(
         }
         if (refetchAfterSuccess) {
             execute {
-                val url = intent!!.getStringExtra("url")!!
+                val url = intent?.getStringExtra("url")?.takeIf { it.isNotBlank() } ?: baseUrl
+                if (url.isBlank()) throw NoStackTraceException("url不能为空")
                 val source = bookSourceRepository.getBookSource(sourceOrigin)
                 html = AnalyzeUrl(
                     url,

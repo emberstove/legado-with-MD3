@@ -663,6 +663,12 @@ object LocalBook {
         inputStream: InputStream,
         fileName: String
     ): Uri {
+        // fileName 可能来自 Web 上传表单等外部输入，禁止路径分隔符与 ".."，防止写出书籍目录。
+        if (fileName.isBlank() || fileName == "." || fileName == ".." ||
+            fileName.contains('/') || fileName.contains('\\') || fileName.contains('\u0000')
+        ) {
+            throw SecurityException("非法文件名: $fileName")
+        }
         inputStream.use {
             val defaultBookTreeUri = otherSettingsGateway.currentSettings.defaultBookTreeUri
             if (defaultBookTreeUri.isNullOrBlank()) throw NoBooksDirException()
@@ -682,6 +688,10 @@ object LocalBook {
                 try {
                     val treeFile = File(treeUri.path!!)
                     val file = treeFile.getFile(fileName)
+                    val basePath = treeFile.canonicalPath
+                    if (!file.canonicalPath.startsWith(basePath + File.separator)) {
+                        throw SecurityException("非法文件名: $fileName")
+                    }
                     FileOutputStream(file).use { oStream ->
                         it.copyTo(oStream)
                     }
