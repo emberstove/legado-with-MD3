@@ -69,6 +69,7 @@ import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.progressIndicator.AppCircularProgressIndicator
 import io.legado.app.ui.widget.components.reorderAccessibility
+import io.legado.app.ui.widget.components.stableLongPressDraggableHandle
 import io.legado.app.ui.widget.components.stableReorderItemAnimation
 import io.legado.app.ui.widget.components.tabRow.CardTabRow
 import io.legado.app.ui.widget.components.text.AppText
@@ -349,7 +350,7 @@ private fun ReplaceRulesPage(
                                         )
                                     }
                                 }
-                                .longPressDraggableHandle(),
+                                .stableLongPressDraggableHandle(this),
                         )
                     }
                 }

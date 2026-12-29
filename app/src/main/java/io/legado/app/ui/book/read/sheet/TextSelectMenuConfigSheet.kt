@@ -53,6 +53,7 @@ import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.reorderAccessibility
+import io.legado.app.ui.widget.components.stableLongPressDraggableHandle
 import io.legado.app.ui.widget.components.stableReorderItemAnimation
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
@@ -184,6 +185,7 @@ fun TextSelectMenuConfigSheet(
                             key = item.uniqueId,
                             animateItemModifier = stableReorderItemAnimation(),
                         ) { isDragging ->
+                            val reorderScope = this
                             val elevation by animateDpAsState(
                                 targetValue = if (isDragging) 4.dp else 0.dp,
                                 animationSpec = tween(durationMillis = 120),
@@ -220,7 +222,7 @@ fun TextSelectMenuConfigSheet(
                                         ) { from, to ->
                                             moveWithinGroup(group1Items, from, to)
                                         }
-                                        .longPressDraggableHandle(),
+                                        .stableLongPressDraggableHandle(reorderScope),
                                 )
                             }
                         }
@@ -245,6 +247,7 @@ fun TextSelectMenuConfigSheet(
                             key = item.uniqueId,
                             animateItemModifier = stableReorderItemAnimation(),
                         ) { isDragging ->
+                            val reorderScope = this
                             val elevation by animateDpAsState(
                                 targetValue = if (isDragging) 4.dp else 0.dp,
                                 animationSpec = tween(durationMillis = 120),
@@ -281,7 +284,7 @@ fun TextSelectMenuConfigSheet(
                                         ) { from, to ->
                                             moveWithinGroup(group2Items, from, to)
                                         }
-                                        .longPressDraggableHandle(),
+                                        .stableLongPressDraggableHandle(reorderScope),
                                 )
                             }
                         }

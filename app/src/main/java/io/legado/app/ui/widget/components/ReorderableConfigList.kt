@@ -91,6 +91,7 @@ fun ReorderableConfigList(
                     key = entry.id,
                     animateItemModifier = stableReorderItemAnimation(),
                 ) { dragging ->
+                    val reorderScope = this
                     val elevation by animateDpAsState(
                         targetValue = if (dragging) 4.dp else 0.dp,
                         animationSpec = tween(durationMillis = 120),
@@ -122,7 +123,7 @@ fun ReorderableConfigList(
                                         add(to, removeAt(from))
                                     }
                                 }
-                                .longPressDraggableHandle(),
+                                .stableLongPressDraggableHandle(reorderScope),
                         )
                     }
                 }
