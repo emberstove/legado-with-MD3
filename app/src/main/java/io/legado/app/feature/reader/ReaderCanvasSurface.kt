@@ -2162,7 +2162,15 @@ private fun ScrollPageStack(
         // 位图加载完成只让这一块重新记录（不重组），灰占位随下一次记录换成真图。
         val imagesForDraw = pageImages
         val activeSelection = selectionProvider()
+        // 重绘发生在换窗/跳章/样式刷新时：按当前滚动偏移算出画布坐标的可见范围，
+        // 只记录与视口相交的页和行。跳章首屏通常只有当前页可见，窗口里预热的邻页
+        // 整页跳过，避免每次重发窗口都把四页正文全部重画一遍造成掉帧。
+        val visibleTop = -offsetYState.floatValue
+        val visibleBottom = visibleTop + size.height
         fun drawOne(page: ReaderPage, stackOffsetY: Float) {
+            val pageVisibleTop = visibleTop - stackOffsetY
+            val pageVisibleBottom = visibleBottom - stackOffsetY
+            if (pageVisibleBottom <= 0f || pageVisibleTop >= page.scrollExtentPx) return
             val data = cache.ensure(page)
             val selectedBounds = if (activeSelection != null || page.searchStart != null) {
                 data.textElements
@@ -2186,6 +2194,8 @@ private fun ScrollPageStack(
                     imageProvider = { element -> imagesForDraw[element] ?: cachedImage(element) },
                     castColorArgb,
                     castVariantArgb,
+                    pageVisibleTop,
+                    pageVisibleBottom,
                 )
             }
         }
@@ -2212,8 +2222,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
     imageProvider: (ReaderElement.Image) -> Bitmap?,
     castColorArgb: Int,
     castVariantArgb: Int,
+    visibleTopPx: Float,
+    visibleBottomPx: Float,
 ) {
     val native = drawContext.canvas.nativeCanvas
+    // 只绘制可见范围附近的行；余量覆盖 ruby 上标、下划线偏移与字形下沿，避免边界缺笔。
+    val cullMarginPx = 160f
+    val cullTop = visibleTopPx - cullMarginPx
+    val cullBottom = visibleBottomPx + cullMarginPx
+    fun visible(top: Float, bottom: Float): Boolean = bottom >= cullTop && top <= cullBottom
     val visibleDecorationCache = if (selectionPreviewStyle != null && activeSelection != null) {
         ReaderPageDecorationDrawCache.create(page.withoutSelectionDecorations(activeSelection))
     } else data.decorationDrawCache
@@ -2230,15 +2247,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
     } else data.textBackgroundBands
     // 对照旧 `TextLine.drawStyledBackgrounds`：先背景色、再背景图，与翻页模式同一顺序。
     visibleTextBackgroundBands.forEach { band ->
-        drawBackgroundBand(band, selection.toArgb())
+        if (visible(band.bounds.top, band.bounds.bottom)) {
+            drawBackgroundBand(band, selection.toArgb())
+        }
     }
     data.textBackgrounds.forEach { run ->
+        if (!visible(run.bounds.top, run.bounds.bottom)) return@forEach
         ReaderTextBackgroundLoader.cached(run.image.source)?.let { bitmap ->
             drawTextBackground(native, bitmap, run, data.textBackgroundPaint)
         }
     }
     drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = true)
-    visibleDecorationCache.halfHighlights.forEach { it.draw(native) }
+    visibleDecorationCache.halfHighlights.forEach { it.drawIfVisible(native, cullTop, cullBottom) }
     val foregroundOverrides = bookForegroundOverrides(data.paints.keys, solidBackground)
     // 搜索命中和样式预览要按元素改颜色，这两段时间退回逐字绘制。
     val mergedTextRuns =
@@ -2247,7 +2267,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
         } else {
             data.textDrawRuns
         }
-    page.elements.forEach { e -> when (e) {
+    page.elements.forEach { e ->
+        if (!visible(e.bounds.top, e.bounds.bottom)) return@forEach
+        when (e) {
         is ReaderElement.Text -> {
             val run = mergedTextRuns[e]
             if (run == null) {
@@ -2318,9 +2340,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
     } }
     // 旧 `TextColumn.draw`：先画字，再把 39% 灰的选区块压上去（字形被冲淡），不是先铺色块。
     selectedBounds.forEach { rect ->
-        drawRect(legacySelectionFill, Offset(rect.left, rect.top), Size(rect.width, rect.height))
+        if (visible(rect.top, rect.bottom)) {
+            drawRect(legacySelectionFill, Offset(rect.left, rect.top), Size(rect.width, rect.height))
+        }
     }
     page.dynamicEmphasisUnderlineRuns().forEach { run ->
+        if (!visible(run.yPx, run.yPx)) return@forEach
         drawLine(
             color = Color(run.style.colorArgb),
             start = Offset(run.startPx, run.yPx),
@@ -2328,10 +2353,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
             strokeWidth = run.style.widthPx,
         )
     }
-    visibleDecorationCache.contentRules.forEach { it.draw(native) }
-    visibleDecorationCache.styledUnderlines.forEach { it.draw(native) }
+    visibleDecorationCache.contentRules.forEach { it.drawIfVisible(native, cullTop, cullBottom) }
+    visibleDecorationCache.styledUnderlines.forEach { it.drawIfVisible(native, cullTop, cullBottom) }
     drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = false)
-    visibleDecorationCache.overlayRules.forEach { it.draw(native) }
+    visibleDecorationCache.overlayRules.forEach { it.drawIfVisible(native, cullTop, cullBottom) }
 }
 
 /**

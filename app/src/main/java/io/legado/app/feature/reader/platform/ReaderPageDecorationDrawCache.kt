@@ -53,6 +53,11 @@ internal class ReaderHalfHighlightDrawCommand(
             paint,
         )
     }
+
+    fun drawIfVisible(canvas: Canvas, top: Float, bottom: Float) {
+        if (bounds.bottom < top || bounds.top > bottom) return
+        draw(canvas)
+    }
 }
 
 internal class ReaderRuleDrawCommand(private val rule: ReaderElement.Rule) {
@@ -69,6 +74,11 @@ internal class ReaderRuleDrawCommand(private val rule: ReaderElement.Rule) {
 
     fun draw(canvas: Canvas) {
         canvas.drawLine(rule.bounds.left, rule.bounds.top, rule.bounds.right, rule.bounds.bottom, paint)
+    }
+
+    fun drawIfVisible(canvas: Canvas, top: Float, bottom: Float) {
+        if (rule.bounds.bottom < top || rule.bounds.top > bottom) return
+        draw(canvas)
     }
 }
 
@@ -113,6 +123,11 @@ internal class ReaderUnderlineDrawCommand(
                 paint
             )
         }
+    }
+
+    fun drawIfVisible(canvas: Canvas, top: Float, bottom: Float) {
+        if (bounds.bottom < top || bounds.top > bottom) return
+        draw(canvas)
     }
 
     private fun drawDashed(canvas: Canvas, start: Float, end: Float, y: Float) {
