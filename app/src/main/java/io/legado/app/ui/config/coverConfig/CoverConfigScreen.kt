@@ -35,6 +35,7 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.compose.ui.platform.LocalContext
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.roundToInt
 
 @Composable
 fun CoverConfigRouteScreen(
@@ -113,6 +114,31 @@ fun CoverConfigScreen(
                             stringResource(R.string.default_cover_source_summary)
                         },
                         onClick = { onIntent(CoverConfigIntent.ShowSheet(CoverConfigSheet.Source)) }
+                    )
+                }
+
+                SearchableSetting("cover.cover_match") {
+                    val match = state.match
+                    val strategyLabel = when (match.conflictStrategy) {
+                        io.legado.app.model.CoverSourceMatcher.ConflictStrategy.REQUIRE_MARGIN.key ->
+                            stringResource(R.string.cover_match_conflict_require_margin)
+                        io.legado.app.model.CoverSourceMatcher.ConflictStrategy.STRICT_AUTHOR.key ->
+                            stringResource(R.string.cover_match_conflict_strict_author)
+                        else -> stringResource(R.string.cover_match_conflict_best_score)
+                    }
+                    val description = if (match.enabled) {
+                        stringResource(
+                            R.string.cover_match_summary_value,
+                            (match.threshold * 100).roundToInt(),
+                            strategyLabel,
+                        )
+                    } else {
+                        stringResource(R.string.cover_match_disabled)
+                    }
+                    ClickableSettingItem(
+                        title = stringResource(R.string.cover_match),
+                        description = description,
+                        onClick = { onIntent(CoverConfigIntent.ShowSheet(CoverConfigSheet.Match)) }
                     )
                 }
 
@@ -384,6 +410,13 @@ fun CoverConfigScreen(
     CoverRuleConfigSheet(
         show = state.activeSheet == CoverConfigSheet.Rule,
         state = state.rule,
+        onIntent = onIntent,
+        onDismissRequest = { onIntent(CoverConfigIntent.DismissSheet) },
+    )
+
+    CoverMatchConfigSheet(
+        show = state.activeSheet == CoverConfigSheet.Match,
+        state = state.match,
         onIntent = onIntent,
         onDismissRequest = { onIntent(CoverConfigIntent.DismissSheet) },
     )

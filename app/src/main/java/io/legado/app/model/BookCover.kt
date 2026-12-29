@@ -58,6 +58,7 @@ object BookCover : KoinComponent {
 
     private const val coverRuleConfigKey = "legadoCoverRuleConfig"
     private const val defaultCoverSourceKey = "legadoDefaultCoverSource"
+    private const val coverMatchConfigKey = "legadoCoverMatchConfig"
     const val configFileName = "coverRule.json"
 
     /** 未设置默认封面源时使用的预设书源名称。 */
@@ -263,14 +264,63 @@ object BookCover : KoinComponent {
             .getOrNull()
     }
 
-    /** 默认封面源的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配”。 */
+    /** 封面候选（按相似度从高到低）。 */
+    data class CoverCandidate(
+        val name: String,
+        val author: String,
+        val coverUrl: String,
+        val score: Float,
+        val titleScore: Float,
+        val authorScore: Float?,
+    )
+
+    /** 默认封面源的自动取封面结果，供调用方区分“未启用 / 配置无效 / 加载失败 / 未匹配 / 多候选冲突”。 */
     sealed interface CoverSearchResult {
-        data class Found(val coverUrl: String) : CoverSearchResult
+        data class Found(
+            val coverUrl: String,
+            val score: Float = 1f,
+            val fuzzy: Boolean = false,
+            val candidates: List<CoverCandidate> = emptyList(),
+        ) : CoverSearchResult
         data object Disabled : CoverSearchResult
         data class Invalid(val validation: CoverRuleValidator.Result) : CoverSearchResult
         data class InvalidSource(val reason: String) : CoverSearchResult
         data object NotFound : CoverSearchResult
+        data class Ambiguous(val candidates: List<CoverCandidate>) : CoverSearchResult
         data class Failed(val reason: String) : CoverSearchResult
+    }
+
+    /**
+     * 封面匹配配置。
+     * - [enabled]：无精确匹配时是否启用模糊匹配
+     * - [threshold]：书名与综合相似度阈值（0.5..1.0）
+     * - [conflictStrategy]：[CoverSourceMatcher.ConflictStrategy.key]
+     */
+    @Keep
+    data class CoverMatchConfig(
+        val enabled: Boolean = true,
+        val threshold: Float = CoverSourceMatcher.DEFAULT_THRESHOLD,
+        val conflictStrategy: String = CoverSourceMatcher.ConflictStrategy.BEST_SCORE.key,
+    )
+
+    fun getCoverMatchConfig(): CoverMatchConfig {
+        return GSON.fromJsonObject<CoverMatchConfig>(CacheManager.get(coverMatchConfigKey))
+            .getOrNull() ?: CoverMatchConfig()
+    }
+
+    fun saveCoverMatchConfig(config: CoverMatchConfig) {
+        val normalized = config.copy(
+            threshold = config.threshold.coerceIn(
+                CoverSourceMatcher.MIN_THRESHOLD,
+                CoverSourceMatcher.MAX_THRESHOLD,
+            ),
+            conflictStrategy = CoverSourceMatcher.ConflictStrategy.fromKey(config.conflictStrategy).key,
+        )
+        if (normalized == CoverMatchConfig()) {
+            CacheManager.delete(coverMatchConfigKey)
+        } else {
+            CacheManager.put(coverMatchConfigKey, GSON.toJson(normalized))
+        }
     }
 
     /**
@@ -344,10 +394,9 @@ object BookCover : KoinComponent {
         if (source.getSearchRule().coverUrl.isNullOrBlank()) {
             return CoverSearchResult.InvalidSource("书源「${source.bookSourceName}」的搜索规则没有封面字段")
         }
-        val author = book.author.replace(AppPattern.authorRegex, "").trim()
         val searchBooks = try {
             withTimeoutOrNull(sourceSearchTimeoutMs) {
-                WebBook.searchBookAwait(source, book.name, shouldBreak = { it > 0 })
+                WebBook.searchBookAwait(source, book.name)
             }
         } catch (e: CancellationException) {
             throw e
@@ -357,20 +406,47 @@ object BookCover : KoinComponent {
         if (searchBooks == null) {
             return CoverSearchResult.Failed("搜索超时")
         }
-        val matched = searchBooks.firstOrNull {
-            it.name == book.name &&
-                it.author.replace(AppPattern.authorRegex, "").trim() == author &&
-                !it.coverUrl.isNullOrBlank()
-        } ?: searchBooks.firstOrNull {
-            it.name == book.name && !it.coverUrl.isNullOrBlank()
-        }
-        val coverUrl = matched?.coverUrl?.trim()
-        return if (coverUrl.isNullOrBlank()) {
-            CoverSearchResult.NotFound
-        } else {
-            CoverSearchResult.Found(coverUrl)
+        val matchConfig = getCoverMatchConfig()
+        val matchResult = CoverSourceMatcher.match(
+            bookName = book.name,
+            bookAuthor = book.author,
+            candidates = searchBooks.map {
+                CoverSourceMatcher.RawCandidate(
+                    name = it.name,
+                    author = it.author,
+                    coverUrl = it.coverUrl.orEmpty(),
+                )
+            },
+            options = CoverSourceMatcher.Options(
+                fuzzyEnabled = matchConfig.enabled,
+                threshold = matchConfig.threshold,
+                conflictStrategy = CoverSourceMatcher.ConflictStrategy.fromKey(
+                    matchConfig.conflictStrategy
+                ),
+            ),
+        )
+        return when (matchResult) {
+            is CoverSourceMatcher.Result.Matched -> CoverSearchResult.Found(
+                coverUrl = matchResult.candidate.coverUrl,
+                score = matchResult.candidate.score.toFloat(),
+                fuzzy = matchResult.fuzzy,
+                candidates = matchResult.candidates.map { it.toCoverCandidate() },
+            )
+            is CoverSourceMatcher.Result.Ambiguous -> CoverSearchResult.Ambiguous(
+                candidates = matchResult.candidates.map { it.toCoverCandidate() },
+            )
+            CoverSourceMatcher.Result.NotFound -> CoverSearchResult.NotFound
         }
     }
+
+    private fun CoverSourceMatcher.Candidate.toCoverCandidate() = CoverCandidate(
+        name = name,
+        author = author,
+        coverUrl = coverUrl,
+        score = score.toFloat(),
+        titleScore = titleScore.toFloat(),
+        authorScore = authorScore?.toFloat(),
+    )
 
     private suspend fun searchCoverByRule(book: Book): CoverSearchResult {
         val config = getCoverRule()

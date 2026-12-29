@@ -10,6 +10,14 @@ data class CoverConfigUiState(
     val activeSheet: CoverConfigSheet? = null,
     val rule: CoverRuleUiState = CoverRuleUiState(),
     val defaultCoverSource: DefaultCoverSourceUiState = DefaultCoverSourceUiState(),
+    val match: CoverMatchUiState = CoverMatchUiState(),
+)
+
+@Stable
+data class CoverMatchUiState(
+    val enabled: Boolean = true,
+    val threshold: Float = 0.80f,
+    val conflictStrategy: String = "best_score",
 )
 
 @Stable
@@ -38,6 +46,7 @@ data class CoverRuleUiState(
 sealed interface CoverConfigSheet {
     data object Rule : CoverConfigSheet
     data object Source : CoverConfigSheet
+    data object Match : CoverConfigSheet
     data object Album : CoverConfigSheet
     data class Color(val field: CoverColorField) : CoverConfigSheet
 }
@@ -77,6 +86,10 @@ sealed interface CoverConfigIntent {
     data class SetSourceQuery(val value: String) : CoverConfigIntent
     data class SelectCoverSource(val url: String?) : CoverConfigIntent
     data object RestorePresetCoverSource : CoverConfigIntent
+    data class SetMatchEnabled(val value: Boolean) : CoverConfigIntent
+    data class SetMatchThreshold(val value: Float) : CoverConfigIntent
+    data class SetMatchConflictStrategy(val key: String) : CoverConfigIntent
+    data object CommitMatchConfig : CoverConfigIntent
 }
 
 sealed interface CoverConfigEffect {

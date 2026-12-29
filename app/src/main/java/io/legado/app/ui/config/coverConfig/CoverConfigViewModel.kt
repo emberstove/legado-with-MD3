@@ -11,6 +11,7 @@ import io.legado.app.domain.usecase.CoverAlbumUseCase
 import io.legado.app.help.DefaultData
 import io.legado.app.model.BookCover
 import io.legado.app.model.CoverRuleValidator
+import io.legado.app.model.CoverSourceMatcher
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,7 +65,10 @@ class CoverConfigViewModel(
                 }
             }
         }
-        viewModelScope.launch(Dispatchers.IO) { refreshDefaultCoverSource() }
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshDefaultCoverSource()
+            refreshMatchConfig()
+        }
     }
 
     fun onIntent(intent: CoverConfigIntent) {
@@ -113,6 +117,9 @@ class CoverConfigViewModel(
                             )
                         }
                     }
+                    CoverConfigSheet.Match -> viewModelScope.launch(Dispatchers.IO) {
+                        refreshMatchConfig()
+                    }
                     else -> Unit
                 }
             }
@@ -147,6 +154,57 @@ class CoverConfigViewModel(
                 saveDefaultCoverSource(intent.url, preset = false)
             CoverConfigIntent.RestorePresetCoverSource ->
                 saveDefaultCoverSource(null, preset = true)
+            is CoverConfigIntent.SetMatchEnabled -> {
+                _uiState.update {
+                    it.copy(match = it.match.copy(enabled = intent.value))
+                }
+                persistMatchConfig()
+            }
+            is CoverConfigIntent.SetMatchThreshold -> {
+                _uiState.update {
+                    it.copy(
+                        match = it.match.copy(
+                            threshold = intent.value.coerceIn(
+                                CoverSourceMatcher.MIN_THRESHOLD,
+                                CoverSourceMatcher.MAX_THRESHOLD,
+                            )
+                        )
+                    )
+                }
+            }
+            is CoverConfigIntent.SetMatchConflictStrategy -> {
+                _uiState.update {
+                    it.copy(match = it.match.copy(conflictStrategy = intent.key))
+                }
+                persistMatchConfig()
+            }
+            CoverConfigIntent.CommitMatchConfig -> persistMatchConfig()
+        }
+    }
+
+    private fun refreshMatchConfig() {
+        val config = BookCover.getCoverMatchConfig()
+        _uiState.update {
+            it.copy(
+                match = CoverMatchUiState(
+                    enabled = config.enabled,
+                    threshold = config.threshold,
+                    conflictStrategy = config.conflictStrategy,
+                )
+            )
+        }
+    }
+
+    private fun persistMatchConfig() {
+        val state = _uiState.value.match
+        viewModelScope.launch(Dispatchers.IO) {
+            BookCover.saveCoverMatchConfig(
+                BookCover.CoverMatchConfig(
+                    enabled = state.enabled,
+                    threshold = state.threshold,
+                    conflictStrategy = state.conflictStrategy,
+                )
+            )
         }
     }
 
