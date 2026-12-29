@@ -186,6 +186,7 @@ object SettingsSearchCatalog {
         SettingsSearchItem("aloud.multi_role_recognition", SettingsSearchPage.ReadAloud, R.string.multi_role_recognition, groupIndex = 0, descriptionRes = R.string.multi_role_recognition_summary),
         SettingsSearchItem("aloud.regex_cast_rule", SettingsSearchPage.ReadAloud, R.string.regex_cast_rule, groupIndex = 0, descriptionRes = R.string.regex_cast_rule_summary),
         SettingsSearchItem("cover.only_wifi", SettingsSearchPage.Cover, R.string.only_wifi, groupIndex = 0, descriptionRes = R.string.only_wifi_summary),
+        SettingsSearchItem("cover.default_cover_source", SettingsSearchPage.Cover, R.string.default_cover_source, groupIndex = 0, descriptionRes = R.string.default_cover_source_summary),
         SettingsSearchItem("cover.cover_rule", SettingsSearchPage.Cover, R.string.cover_rule, groupIndex = 0, descriptionRes = R.string.cover_rule_summary),
         SettingsSearchItem("cover.use_default_cover", SettingsSearchPage.Cover, R.string.use_default_cover, groupIndex = 0, descriptionRes = R.string.use_default_cover_s),
         SettingsSearchItem("cover.default_cover", SettingsSearchPage.Cover, R.string.default_cover, groupIndex = 0),
