@@ -905,9 +905,11 @@ class BookInfoViewModel(
 
     fun saveIntro(intro: String) {
         currentBook?.let { book ->
-            val oldIntro = book.intro
+            // 用户替换的简介必须写 customIntro：intro 是书源/本地文件抓取字段，
+            // 刷新章节或书籍信息时会被覆写（本地 TXT 会截成首章前 500 字）。
+            val oldCustomIntro = book.customIntro
             execute {
-                book.intro = intro
+                book.customIntro = intro
                 // 仅更新已入库书籍，避免把搜索结果等未入架书籍误写入书架
                 if (bookRepository.getBook(book.bookUrl) != null) {
                     bookRepository.update(book)
@@ -918,7 +920,7 @@ class BookInfoViewModel(
                 syncUiState()
                 showMessage(R.string.save_success)
             }.onError {
-                book.intro = oldIntro
+                book.customIntro = oldCustomIntro
                 showMessage("保存出错: ${it.localizedMessage}")
             }
         }
