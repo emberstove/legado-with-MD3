@@ -59,7 +59,12 @@ fun BookshelfCover(
     onImageLoaded: ((Image) -> Unit)? = null,
     /** 盖在封面上的叠加层（遮罩/点阵/锁标），必须渲染在共享节点内部 */
     overlayContent: (@Composable BoxScope.() -> Unit)? = null,
-    /** 右上角自定义覆盖入口（如书籍详情热区） */
+    /**
+     * 右上角自定义覆盖入口（如透明书籍详情热区）。
+     *
+     * 必须绘制在角标之后：角标与热区同处 TopEnd，若角标在上层，
+     * 点未读数字会落到整卡 combinedClickable 打开阅读页，而不是热区进详情。
+     */
     topEndOverlay: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier = modifier) {
@@ -97,21 +102,6 @@ fun BookshelfCover(
                 }
             } else Modifier
         )
-
-        if (topEndOverlay != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(2.dp)
-                    .then(overlayModifier)
-                    .graphicsLayer {
-                        alpha =
-                            if (BookCoverMorphAnchors.isOriginCoverHidden(sharedCoverKey)) 0f else 1f
-                    }
-            ) {
-                topEndOverlay()
-            }
-        }
 
         if (!badgeText.isNullOrEmpty()) {
             TextCard(
@@ -164,6 +154,22 @@ fun BookshelfCover(
                             if (BookCoverMorphAnchors.isOriginCoverHidden(sharedCoverKey)) 0f else 1f
                     }
             )
+        }
+
+        // 放在最后绘制，保证右上角透明热区在角标之上接收点击。
+        if (topEndOverlay != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(2.dp)
+                    .then(overlayModifier)
+                    .graphicsLayer {
+                        alpha =
+                            if (BookCoverMorphAnchors.isOriginCoverHidden(sharedCoverKey)) 0f else 1f
+                    }
+            ) {
+                topEndOverlay()
+            }
         }
     }
 }
