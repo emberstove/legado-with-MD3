@@ -3,8 +3,6 @@ package io.legado.app.ui.book.toc
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -93,6 +91,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.domain.usecase.ConvertToLocalLocationStore
@@ -207,13 +209,8 @@ fun TocRouteScreen(
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var pendingExportMarkdown by remember { mutableStateOf(false) }
     var showConvertConfirm by remember { mutableStateOf(false) }
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("*/*")
-    ) { uri: Uri? ->
-        uri?.let { viewModel.onIntent(TocIntent.ExportBookmarks(it, pendingExportMarkdown)) }
-    }
+    val filePicker = rememberLocalFilePicker()
     LaunchedEffect(bookUrl) {
         bookUrl?.let { viewModel.onIntent(TocIntent.LoadBook(it)) }
     }
@@ -236,8 +233,11 @@ fun TocRouteScreen(
         onEditLocalTocRule = onPickLocalTocRule,
         onConvertToLocal = { showConvertConfirm = true },
         onExportBookmarks = { isMarkdown, fileName ->
-            pendingExportMarkdown = isMarkdown
-            exportLauncher.launch(fileName)
+            filePicker.saveFile(suggestedName = fileName) { file ->
+                viewModel.onIntent(
+                    TocIntent.ExportBookmarks(Uri.fromFile(file), isMarkdown)
+                )
+            }
         },
         initialPage = initialPage,
     )
@@ -256,6 +256,7 @@ fun TocRouteScreen(
     if (conversion != null) {
         ConvertToLocalBookProgressDialog(conversion.first, conversion.second)
     }
+    LocalFilePickerHost(filePicker)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -1365,9 +1366,7 @@ data class ConvertToLocalLocationState(
 @Composable
 fun rememberConvertToLocalLocation(): ConvertToLocalLocationState {
     val dirUri by ConvertToLocalLocationStore.dirUri.collectAsStateWithLifecycle()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) ConvertToLocalLocationStore.save(uri)
-    }
+    val folderPicker = rememberLocalFolderPicker()
     val usable = dirUri?.let { ConvertToLocalLocationStore.isUsable(it) } == true
     val customName = dirUri?.takeIf { usable }?.let { ConvertToLocalLocationStore.displayName(it) }
     val label = when {
@@ -1375,10 +1374,15 @@ fun rememberConvertToLocalLocation(): ConvertToLocalLocationState {
         dirUri != null -> stringResource(R.string.convert_to_local_book_location_expired)
         else -> stringResource(R.string.convert_to_local_book_location_default)
     }
+    LocalFolderPickerHost(folderPicker)
     return ConvertToLocalLocationState(
         label = label,
         isCustom = dirUri != null,
-        onPick = { launcher.launch(dirUri?.toUri()) },
+        onPick = {
+            folderPicker.launch(startPath = dirUri) { dir ->
+                ConvertToLocalLocationStore.save(Uri.fromFile(dir))
+            }
+        },
         onReset = { ConvertToLocalLocationStore.clear() },
     )
 }

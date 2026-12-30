@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.readaloud.cast
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +31,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.RegexCastRule
 import io.legado.app.help.readaloud.cast.VoiceAudition
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
@@ -125,15 +126,9 @@ fun RegexCastRuleScreen(
         }
     }
 
-    // 文件选择是宿主动作：Screen 起 SAF 选择器，选到的 uri 交回 ViewModel 读写内容。
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onIntent(RegexCastRuleIntent.ImportFrom(it)) }
-    }
-    val exporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let { onIntent(RegexCastRuleIntent.ExportTo(it)) }
-    }
+    // 文件选择是宿主动作：Screen 起应用内选择器，选到的 uri 交回 ViewModel 读写内容。
+    val filePicker = rememberLocalFilePicker()
+    LocalFilePickerHost(filePicker)
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -148,19 +143,19 @@ fun RegexCastRuleScreen(
                 actions = {
                     TopBarActionButton(
                         onClick = {
-                            importer.launch(
-                                arrayOf(
-                                    "application/json",
-                                    "text/plain",
-                                    "*/*"
-                                )
-                            )
+                            filePicker.pickFile(extensions = listOf("json", "txt")) { file ->
+                                onIntent(RegexCastRuleIntent.ImportFrom(Uri.fromFile(file)))
+                            }
                         },
                         imageVector = Icons.Default.Download,
                         contentDescription = stringResource(R.string.regex_cast_import),
                     )
                     TopBarActionButton(
-                        onClick = { exporter.launch("regex_cast_rules.json") },
+                        onClick = {
+                            filePicker.saveFile(suggestedName = "regex_cast_rules.json") { file ->
+                                onIntent(RegexCastRuleIntent.ExportTo(Uri.fromFile(file)))
+                            }
+                        },
                         imageVector = Icons.Default.Upload,
                         contentDescription = stringResource(R.string.regex_cast_export),
                     )

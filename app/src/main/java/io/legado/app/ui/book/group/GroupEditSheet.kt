@@ -1,6 +1,5 @@
 package io.legado.app.ui.book.group
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +31,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.TagGroupRule
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.ConfirmDismissButtonsRow
@@ -43,7 +44,6 @@ import io.legado.app.ui.widget.components.settingItem.CompactDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.CompactSwitchSettingItem
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
-import io.legado.app.utils.SelectImageContract
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.launch
 import io.legado.app.utils.toastOnUi
@@ -118,18 +118,18 @@ fun GroupEditContent(
     }
     val canSetPrivate = group == null || group.groupId > 0
 
-    val selectImage = rememberLauncherForActivityResult(SelectImageContract()) { result ->
-        result.uri?.let { uri ->
+    val filePicker = rememberLocalFilePicker()
+    LocalFilePickerHost(filePicker)
+    val selectImage = {
+        filePicker.pickFile(extensions = groupCoverExtensions) { picked ->
             try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                    ?: return@rememberLauncherForActivityResult
-                inputStream.use { input ->
-                    val extension = groupCoverFileExtension(context.contentResolver.getType(uri))
+                picked.inputStream().use { input ->
+                    val extension = groupCoverFileExtension(picked.extension)
                     val fileName = MD5Utils.md5Encode(input) + ".$extension"
                     val file =
                         FileUtils.createFileIfNotExist(context.externalFiles, "covers", fileName)
                     FileOutputStream(file).use { output ->
-                        context.contentResolver.openInputStream(uri)?.use { it.copyTo(output) }
+                        picked.inputStream().use { it.copyTo(output) }
                     }
                     onCoverPathChange(file.absolutePath)
                 }
@@ -158,7 +158,7 @@ fun GroupEditContent(
                 path = coverPath,
                 modifier = Modifier
                     .width(96.dp)
-                    .clickable { selectImage.launch() }
+                    .clickable { selectImage() }
             )
 
             Column(
@@ -393,3 +393,5 @@ fun groupResetCoverAction(
         contentDescription = stringResource(R.string.reset),
     )
 }
+
+private val groupCoverExtensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")

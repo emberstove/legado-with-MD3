@@ -9,6 +9,8 @@ import io.legado.app.data.entities.BgmPoolEntity
 import io.legado.app.data.entities.BgmPoolGroupEntity
 import io.legado.app.data.entities.BgmPoolMember
 import io.legado.app.data.entities.BgmTrackEntity
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.displayNameCompat
 import io.legado.app.utils.externalFiles
 import org.koin.core.context.GlobalContext
 import java.io.File
@@ -129,8 +131,7 @@ object BgmPoolStore {
         var added = 0
         var skipped = 0
         uris.forEach { uri ->
-            val source = DocumentFile.fromSingleUri(context, uri)
-            val displayName = source?.name.orEmpty().ifBlank { "bgm" }
+            val displayName = uri.displayNameCompat(context).orEmpty().ifBlank { "bgm" }
             val baseName = displayName.substringBeforeLast('.')
             val extension = displayName.substringAfterLast('.', "mp3")
             // 同名不覆盖：已有同名条目直接跳过，避免把用户正在用的配乐悄悄换掉
@@ -140,7 +141,7 @@ object BgmPoolStore {
             }
             val target = File(dir, "${baseName}_${System.currentTimeMillis()}.$extension")
             val copied = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
+                uri.openInputStreamCompat(context)?.use { input ->
                     target.outputStream().use { output -> input.copyTo(output) }
                 } != null
             }.getOrDefault(false)

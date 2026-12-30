@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.ReportDrawnWhen
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -184,6 +183,11 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
+import java.io.File
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 
 @OptIn(
     ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
@@ -390,22 +394,15 @@ fun BookshelfScreen(
         onIntent(BookshelfIntent.UploadResultConsumed)
     }
 
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri ->
-            uri?.let {
-                val groupId = uiState.groups.getOrNull(uiState.selectedGroupIndex)?.groupId ?: -1L
-                onIntent(BookshelfIntent.ImportFromUri(it, groupId))
-            }
+    val filePicker = rememberLocalFilePicker()
+    val importBookFile: (List<String>) -> Unit = { extensions ->
+        val groupId = uiState.groups.getOrNull(uiState.selectedGroupIndex)?.groupId ?: -1L
+        filePicker.pickFile(extensions = extensions) { file ->
+            onIntent(BookshelfIntent.ImportFromUri(Uri.fromFile(file), groupId))
         }
-    )
+    }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-        onResult = { uri ->
-            uri?.let { onIntent(BookshelfIntent.ExportToUri(it, uiState.items)) }
-        }
-    )
+    val exportFolderPicker = rememberLocalFolderPicker()
 
     val activeOverlay = uiState.activeOverlay
     val showGroupMenu = activeOverlay == BookshelfOverlay.GroupMenu
@@ -1299,8 +1296,17 @@ fun BookshelfScreen(
         onIntent = onIntent,
         allGroups = allGroups,
         selectedBookUrls = selectedBookUrls,
-        importLauncher = importLauncher,
-        exportLauncher = exportLauncher,
+        onImportFile = importBookFile,
+        onExport = {
+            exportFolderPicker.launch { dir ->
+                onIntent(
+                    BookshelfIntent.ExportToUri(
+                        Uri.fromFile(File(dir, "bookshelf.json")),
+                        uiState.items,
+                    )
+                )
+            }
+        },
         onHeaderStyleChange = { style ->
             val groupId = uiState.selectedGroupId
             val grid = groupGridStates[groupId]
@@ -1313,6 +1319,8 @@ fun BookshelfScreen(
         },
         clearSelection = clearSelection
     )
+    LocalFolderPickerHost(exportFolderPicker)
+    LocalFilePickerHost(filePicker)
 }
 
 private const val BookshelfGroupMenuIdPrefix = "group:"
@@ -1542,8 +1550,8 @@ private fun BookshelfOverlays(
     onIntent: (BookshelfIntent) -> Unit,
     allGroups: List<BookGroup>,
     selectedBookUrls: Set<String>,
-    importLauncher: ManagedActivityResultLauncher<Array<String>, Uri?>,
-    exportLauncher: ManagedActivityResultLauncher<String, Uri?>,
+    onImportFile: (List<String>) -> Unit,
+    onExport: () -> Unit,
     onHeaderStyleChange: (BookshelfHeaderStyle) -> Unit,
     clearSelection: () -> Unit
 ) {
@@ -1683,8 +1691,8 @@ private fun BookshelfOverlays(
         show = activeOverlay == BookshelfOverlay.ImportSheet,
         onDismissRequest = { onIntent(BookshelfIntent.DismissOverlay) },
         title = stringResource(R.string.import_bookshelf),
-        onSelectSysFile = { types ->
-            importLauncher.launch(types)
+        onSelectFile = { types ->
+            onImportFile(types)
             onIntent(BookshelfIntent.DismissOverlay)
         },
         onManualInput = {
@@ -1697,9 +1705,9 @@ private fun BookshelfOverlays(
         show = activeOverlay == BookshelfOverlay.ExportSheet,
         onDismissRequest = { onIntent(BookshelfIntent.DismissOverlay) },
         title = stringResource(R.string.export_bookshelf),
-        onSelectSysDir = {
+        onSelectLocalDir = {
             onIntent(BookshelfIntent.DismissOverlay)
-            exportLauncher.launch("bookshelf.json")
+            onExport()
         },
         onUpload = {
             onIntent(BookshelfIntent.DismissOverlay)
@@ -2006,19 +2014,17 @@ fun BookshelfPage(
     }
     val coverContext = LocalContext.current
     val coverScope = rememberCoroutineScope()
-    var coverTargetSeries by remember { mutableStateOf<String?>(null) }
-    val coverPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        val target = coverTargetSeries
-        coverTargetSeries = null
-        if (uri == null || target == null) return@rememberLauncherForActivityResult
-        coverScope.launch {
-            saveSeriesCover(coverContext, uri)?.let { path ->
-                onSeriesSetCover(target, path)
+    val coverFilePicker = rememberLocalFilePicker()
+    val pickSeriesCover: (String) -> Unit = { target ->
+        coverFilePicker.pickFile(extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")) { file ->
+            coverScope.launch {
+                saveSeriesCover(coverContext, Uri.fromFile(file))?.let { path ->
+                    onSeriesSetCover(target, path)
+                }
             }
         }
     }
+    LocalFilePickerHost(coverFilePicker)
     val reorderableState = rememberReorderableLazyGridState(gridState) { from, to ->
         if (canReorderBooks) {
             onMoveBook(from.index, to.index, displayBooks)
@@ -2149,8 +2155,7 @@ fun BookshelfPage(
                         },
                         onCollapse = { onSeriesExpandChange(null) },
                         onPickCover = {
-                            coverTargetSeries = panelSeries.name
-                            coverPicker.launch("image/*")
+                            pickSeriesCover(panelSeries.name)
                         },
                         onResetCover = { onSeriesSetCover(panelSeries.name, null) },
                         onRename = { onSeriesRename(panelSeries.name) },
@@ -2191,8 +2196,7 @@ fun BookshelfPage(
                             )
                         },
                         onPickCover = {
-                            coverTargetSeries = entry.name
-                            coverPicker.launch("image/*")
+                            pickSeriesCover(entry.name)
                         },
                         onResetCover = { onSeriesSetCover(entry.name, null) },
                         onRename = { onSeriesRename(entry.name) },

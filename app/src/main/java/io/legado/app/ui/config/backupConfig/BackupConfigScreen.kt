@@ -2,8 +2,7 @@ package io.legado.app.ui.config.backupConfig
 
 import io.legado.app.feature.settings.search.SearchableSetting
 import io.legado.app.feature.settings.search.SearchableSettingsList
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +53,10 @@ import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.card.SelectionItemCard
 import io.legado.app.ui.widget.components.checkBox.CheckboxItem
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.settingItem.ClickableSettingItem
@@ -78,38 +81,34 @@ fun BackupConfigRouteScreen(
     val context = LocalContext.current
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val snackbarHostState = remember { SnackbarHostState() }
-    val selectBackupPathLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        uri.takePersistablePermissionSafely(context)
-        val path = if (uri.isContentScheme()) uri.toString() else uri.path.orEmpty()
-        viewModel.onIntent(BackupConfigIntent.BackupDirectorySelected(path, runBackup = false))
-    }
-    val backupAndSelectLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        uri.takePersistablePermissionSafely(context)
-        val path = if (uri.isContentScheme()) uri.toString() else uri.path.orEmpty()
-        viewModel.onIntent(BackupConfigIntent.BackupDirectorySelected(path, runBackup = true))
-    }
-    val restoreFileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.onIntent(BackupConfigIntent.RestoreLocal(it.toString())) } }
-    val importOldLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { ImportOldData.importUri(context, it) } }
+    val folderPicker = rememberLocalFolderPicker()
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                BackupConfigEffect.LaunchBackupDirectoryPicker -> selectBackupPathLauncher.launch(null)
-                BackupConfigEffect.LaunchBackupAndRunDirectoryPicker ->
-                    backupAndSelectLauncher.launch(null)
-                BackupConfigEffect.LaunchRestoreFilePicker ->
-                    restoreFileLauncher.launch(arrayOf("application/zip"))
-                BackupConfigEffect.LaunchImportOldDataPicker -> importOldLauncher.launch(arrayOf("*/*"))
+                BackupConfigEffect.LaunchBackupDirectoryPicker -> folderPicker.launch(
+                    startPath = state.settings.backupPath,
+                ) { dir ->
+                    viewModel.onIntent(
+                        BackupConfigIntent.BackupDirectorySelected(dir.absolutePath, runBackup = false)
+                    )
+                }
+                BackupConfigEffect.LaunchBackupAndRunDirectoryPicker -> folderPicker.launch(
+                    startPath = state.settings.backupPath,
+                ) { dir ->
+                    viewModel.onIntent(
+                        BackupConfigIntent.BackupDirectorySelected(dir.absolutePath, runBackup = true)
+                    )
+                }
+                BackupConfigEffect.LaunchRestoreFilePicker -> filePicker.pickFile(
+                    extensions = listOf("zip"),
+                ) { file ->
+                    viewModel.onIntent(BackupConfigIntent.RestoreLocal(Uri.fromFile(file).toString()))
+                }
+                BackupConfigEffect.LaunchImportOldDataPicker -> folderPicker.launch { dir ->
+                    ImportOldData.importUri(context, Uri.fromFile(dir))
+                }
                 is BackupConfigEffect.RequestStoragePermission -> {
                     PermissionsCompat.Builder()
                         .addPermissions(*Permissions.Group.STORAGE)
@@ -137,6 +136,8 @@ fun BackupConfigRouteScreen(
         onBackClick = onBackClick,
         snackbarHostState = snackbarHostState,
     )
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -323,12 +324,12 @@ private fun BackupConfigSheets(
     FilePickerSheet(
         show = state.activeSheet == BackupConfigSheet.ChooseBackupPath,
         onDismissRequest = { onIntent(BackupConfigIntent.DismissSheet) },
-        onSelectSysDir = { onIntent(BackupConfigIntent.SelectBackupDirectory) },
+        onSelectLocalDir = { onIntent(BackupConfigIntent.SelectBackupDirectory) },
     )
     FilePickerSheet(
         show = state.activeSheet == BackupConfigSheet.ChooseBackupAndRun,
         onDismissRequest = { onIntent(BackupConfigIntent.DismissSheet) },
-        onSelectSysDir = { onIntent(BackupConfigIntent.SelectBackupAndRunDirectory) },
+        onSelectLocalDir = { onIntent(BackupConfigIntent.SelectBackupAndRunDirectory) },
     )
     BackupOptionSheet(
         show = state.activeSheet == BackupConfigSheet.BackupOptions,

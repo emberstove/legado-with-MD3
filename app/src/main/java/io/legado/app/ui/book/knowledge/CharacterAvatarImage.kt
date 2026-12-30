@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.knowledge
 
+import io.legado.app.utils.openInputStreamCompat
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -113,7 +114,7 @@ suspend fun decodeCharacterAvatarBitmap(
         }
     }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use {
+    uri.openInputStreamCompat(context)?.use {
         BitmapFactory.decodeStream(it, null, bounds)
     }
     val maxSide = max(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
@@ -122,7 +123,7 @@ suspend fun decodeCharacterAvatarBitmap(
         inSampleSize = sampleSize
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    return context.contentResolver.openInputStream(uri)?.use {
+    return uri.openInputStreamCompat(context)?.use {
         BitmapFactory.decodeStream(it, null, options)
     } ?: error("Failed to decode avatar image")
 }

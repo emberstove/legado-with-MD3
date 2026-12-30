@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.readaloud.cast
 
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.openOutputStreamCompat
 import android.app.Application
 import android.net.Uri
 import io.legado.app.R
@@ -204,7 +206,7 @@ class RegexCastRuleViewModel(
 
             is RegexCastRuleIntent.ExportTo -> launchIo {
                 val written = runCatching {
-                    context.contentResolver.openOutputStream(intent.uri)?.use { out ->
+                    intent.uri.openOutputStreamCompat(context)?.use { out ->
                         out.writer().use { it.write(RegexCastTransfer.exportJson()) }
                     } != null
                 }.getOrDefault(false)
@@ -224,7 +226,7 @@ class RegexCastRuleViewModel(
              */
             is RegexCastRuleIntent.ImportFrom -> launchIo {
                 val summary = runCatching {
-                    context.contentResolver.openInputStream(intent.uri)
+                    intent.uri.openInputStreamCompat(context)
                         ?.use { RegexCastTransfer.importJson(it.reader().readText()) }
                 }.getOrNull()
                 if (summary == null) {

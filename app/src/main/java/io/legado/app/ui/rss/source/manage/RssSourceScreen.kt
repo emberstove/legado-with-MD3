@@ -2,8 +2,6 @@ package io.legado.app.ui.rss.source.manage
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,6 +54,12 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import android.net.Uri
+import java.io.File
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -153,24 +157,16 @@ fun RssSourceScreen(
         }
     }
 
-    val importDoc = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri ->
-            uri?.let {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val text = stream.reader().readText()
-                    onIntent(RssSourceIntent.Import(text))
-                }
+    val filePicker = rememberLocalFilePicker()
+    val importLocal = {
+        filePicker.pickFile(extensions = listOf("json", "txt")) { file ->
+            runCatching { file.readText() }.onSuccess { text ->
+                onIntent(RssSourceIntent.Import(text))
             }
         }
-    )
+    }
 
-    val exportDoc = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-        onResult = { uri ->
-            uri?.let { onIntent(RssSourceIntent.Export(it, rules, selectedIds)) }
-        }
-    )
+    val folderPicker = rememberLocalFolderPicker()
 
     SourceInputDialog(
         show = showUrlInput,
@@ -222,9 +218,17 @@ fun RssSourceScreen(
     FilePickerSheet(
         show = showFilePickerSheet,
         onDismissRequest = { showFilePickerSheet = false },
-        onSelectSysDir = {
+        onSelectLocalDir = {
             showFilePickerSheet = false
-            exportDoc.launch("exportRssSource.json")
+            folderPicker.launch { dir ->
+                onIntent(
+                    RssSourceIntent.Export(
+                        Uri.fromFile(File(dir, "exportRssSource.json")),
+                        rules,
+                        selectedIds,
+                    )
+                )
+            }
         },
         onUpload = {
             showFilePickerSheet = false
@@ -232,6 +236,9 @@ fun RssSourceScreen(
         },
         allowExtensions = arrayOf("json")
     )
+
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
 
     BatchImportDialog(
         title = stringResource(R.string.import_rss_source),
@@ -371,8 +378,7 @@ fun RssSourceScreen(
             when {
                 id == "group_manage" -> showGroupManageSheet = true
                 id == "import_on_line" -> showUrlInput = true
-                id == "import_local" ->
-                    importDoc.launch(arrayOf("text/plain", "application/json"))
+                id == "import_local" -> importLocal()
 
                 id == "import_default_rule" -> onIntent(RssSourceIntent.ImportDefault)
                 id == "filter_all" -> onIntent(RssSourceIntent.SetGroupFilter(null))

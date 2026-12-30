@@ -66,6 +66,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.R
 import io.legado.app.constant.IntentAction
 import io.legado.app.data.entities.Book
@@ -286,25 +288,12 @@ private fun BookshelfManageScreen(
         clearSelection()
     }
 
-    val exportDir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        var isReadyPath = false
-        var dirPath = ""
-        uri?.let {
-            if (uri.isContentScheme()) {
-                ACache.get().put(exportBookPathKey, uri.toString())
-                dirPath = uri.toString()
-                isReadyPath = true
-            } else {
-                uri.path?.let { path ->
-                    ACache.get().put(exportBookPathKey, path)
-                    dirPath = path
-                    isReadyPath = true
-                }
-            }
-        }
-        if (!isReadyPath) return@rememberLauncherForActivityResult
+    val folderPicker = rememberLocalFolderPicker()
+    fun onExportDirPicked(dirPath: String) {
+        if (dirPath.isEmpty()) return
+        ACache.get().put(exportBookPathKey, dirPath)
         val pendingBooks = pendingExportBooks
-        if (pendingBooks.isEmpty()) return@rememberLauncherForActivityResult
+        if (pendingBooks.isEmpty()) return
         if (pendingBooks.size == 1 && state.exportConfig.usesCustomEpubExport(pendingBooks.single().isImage)) {
             customExportPath = dirPath
             customExportBook = pendingBooks.single()
@@ -314,7 +303,7 @@ private fun BookshelfManageScreen(
             customEpubSizeInput = "1"
             customEpisodeExportNameInput = state.exportConfig.episodeExportFileName
             showCustomExportDialog = true
-            return@rememberLauncherForActivityResult
+            return
         }
         pendingBooks.forEach { book ->
             startExport(context, dirPath, book, state.exportConfig)
@@ -915,11 +904,12 @@ private fun BookshelfManageScreen(
         show = showFilePickerSheet,
         onDismissRequest = { showFilePickerSheet = false },
         title = exportFolderText,
-        onSelectSysDir = {
+        onSelectLocalDir = {
             showFilePickerSheet = false
-            exportDir.launch(null)
+            folderPicker.launch { dir -> onExportDirPicked(dir.absolutePath) }
         }
     )
+    LocalFolderPickerHost(folderPicker)
 
     AppAlertDialog(
         show = showBatchDownloadConfirmDialog,

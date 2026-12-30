@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.readaloud.cast
 
+import io.legado.app.utils.openOutputStreamCompat
 import android.app.Application
 import android.net.Uri
 import io.legado.app.R
@@ -465,7 +466,7 @@ class MultiRoleRuleViewModel(
 
             is MultiRoleRuleIntent.ExportPoolsTo -> execute {
                 val written = runCatching {
-                    context.contentResolver.openOutputStream(intent.uri)?.use { out ->
+                    intent.uri.openOutputStreamCompat(context)?.use { out ->
                         out.writer().use { it.write(VoicePoolTransfer.exportJson()) }
                     } != null
                 }.getOrDefault(false)

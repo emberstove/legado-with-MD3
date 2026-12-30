@@ -15,6 +15,7 @@ import io.legado.app.ui.widget.components.importComponents.ImportItemWrapper
 import io.legado.app.ui.widget.components.importComponents.ImportStatus
 import io.legado.app.ui.widget.components.list.ListUiState
 import io.legado.app.ui.widget.components.list.SelectableItem
+import io.legado.app.utils.openOutputStreamCompat
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isUri
 import io.legado.app.utils.readText
@@ -175,7 +176,7 @@ abstract class BaseRuleViewModel<T : SelectableItem<ID>, Entity, ID, S : ListUiS
 
                 val json = generateJson(rulesToExport)
 
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                uri.openOutputStreamCompat(context)?.use { outputStream ->
                     outputStream.bufferedWriter().use { writer ->
                         writer.write(json)
                         writer.flush()

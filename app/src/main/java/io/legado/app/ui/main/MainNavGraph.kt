@@ -192,6 +192,8 @@ import io.legado.app.ui.rss.source.edit.RssSourceEditRoute
 import io.legado.app.ui.rss.source.edit.RssSourceEditViewModel
 import io.legado.app.ui.rss.source.manage.RssSourceRouteScreen
 import io.legado.app.ui.rss.subscription.RuleSubRouteScreen
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.changeSource.ChangeSourceSheet
 import io.legado.app.ui.widget.components.privacy.PrivateReadGate
 import io.legado.app.ui.widget.components.privacy.PrivateVerifyGate
@@ -1673,11 +1675,8 @@ fun MainActivity.mainEntryProvider(
             parameters = { parametersOf(route.bookUrl, route.characterId) }
         )
         val state = viewModel.uiState.collectAsStateWithLifecycle().value
-        val imagePicker = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument()
-        ) { uri ->
-            pendingAvatarUri = uri?.toString()
-        }
+        val filePicker = rememberLocalFilePicker()
+        LocalFilePickerHost(filePicker)
         var showAvatarSource by remember { mutableStateOf(false) }
         BookCharacterDetailScreen(
             state = state,
@@ -1692,7 +1691,11 @@ fun MainActivity.mainEntryProvider(
             onDismissRequest = { showAvatarSource = false },
             onPickLocal = {
                 showAvatarSource = false
-                imagePicker.launch(arrayOf("image/*"))
+                filePicker.pickFile(
+                    extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"),
+                ) { file ->
+                    pendingAvatarUri = Uri.fromFile(file).toString()
+                }
             },
             onUrl = { url ->
                 showAvatarSource = false
@@ -1788,20 +1791,25 @@ fun MainActivity.mainEntryProvider(
             viewModel.onIntent(CloudTtsIntent.SetBookContext(route.bookUrl))
         }
         val context = LocalContext.current
-        val importLauncher = rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocument()
-        ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.ImportHttpTtsFileSelected(it)) } }
-        val exportLauncher = rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/json")
-        ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.ExportHttpTtsFileSelected(it)) } }
+        val filePicker = rememberLocalFilePicker()
         LaunchedEffect(viewModel) {
             viewModel.effects.collectLatest { effect ->
                 when (effect) {
-                    CloudTtsEffect.OpenHttpTtsImportPicker -> importLauncher.launch(
-                        arrayOf("application/json", "text/plain")
-                    )
+                    CloudTtsEffect.OpenHttpTtsImportPicker -> filePicker.pickFile(
+                        extensions = listOf("json", "txt"),
+                    ) { file ->
+                        viewModel.onIntent(
+                            CloudTtsIntent.ImportHttpTtsFileSelected(Uri.fromFile(file))
+                        )
+                    }
 
-                    CloudTtsEffect.OpenHttpTtsExportPicker -> exportLauncher.launch("httpTTS.json")
+                    CloudTtsEffect.OpenHttpTtsExportPicker -> filePicker.saveFile(
+                        suggestedName = "httpTTS.json",
+                    ) { file ->
+                        viewModel.onIntent(
+                            CloudTtsIntent.ExportHttpTtsFileSelected(Uri.fromFile(file))
+                        )
+                    }
                     is CloudTtsEffect.OpenHttpTtsLogin -> onNavigateToRoute(
                         MainRouteSourceLogin(
                             type = SourceLoginType.HttpTts,
@@ -1819,6 +1827,7 @@ fun MainActivity.mainEntryProvider(
             effects = viewModel.effects,
             onBack = { onNavigateBack() },
         )
+        LocalFilePickerHost(filePicker)
     }
 
     entry<MainRouteTtsCache> {

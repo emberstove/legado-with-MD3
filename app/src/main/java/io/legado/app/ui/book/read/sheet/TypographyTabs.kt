@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read.sheet
 
+import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,6 +75,8 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppSlider
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.FontFolderState
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.widget.components.FontSelectSheet
 import io.legado.app.ui.widget.components.SectionTitle
 import io.legado.app.ui.widget.components.ValueStepper
@@ -1177,18 +1180,7 @@ private fun TypographyFontSelectSheet(
     val readSettingsRepository: ReadSettingsRepository = koinInject()
     val fontFolderContext = LocalContext.current
     val fontFolderScope = rememberCoroutineScope()
-    val fontFolderLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            // 少数 ROM 的文件选择器不给可持久化授权，则本次选择只在本次进程内有效
-            it.takePersistablePermissionSafely(
-                fontFolderContext,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-            fontFolderScope.launch { readSettingsRepository.setFontFolder(it.toString()) }
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
     val preferences by readSettingsRepository.preferences.collectAsStateWithLifecycle(
         initialValue = null
     )
@@ -1210,9 +1202,16 @@ private fun TypographyFontSelectSheet(
         onDismissRequest = onDismiss,
         onSelectFont = onSelectFont,
         onSelectSystemTypeface = onSelectSystemTypeface,
-        onOpenFolderPicker = { fontFolderLauncher.launch(null) },
+        onOpenFolderPicker = {
+            folderPicker.launch(preferences?.fontFolder) { dir ->
+                fontFolderScope.launch {
+                    readSettingsRepository.setFontFolder(Uri.fromFile(dir).toString())
+                }
+            }
+        },
         systemTypefaces = systemTypefaces,
     )
+    LocalFolderPickerHost(folderPicker)
 }
 
 private fun applyTipValue(

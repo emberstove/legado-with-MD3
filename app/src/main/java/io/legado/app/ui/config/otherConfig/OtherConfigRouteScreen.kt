@@ -3,15 +3,10 @@ package io.legado.app.ui.config.otherConfig
 import android.app.Activity
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -23,13 +18,10 @@ import io.legado.app.domain.usecase.ConvertToLocalLocationStore
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
-import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerSheet
-import io.legado.app.ui.widget.components.filePicker.ensureAllFilesAccess
-import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
-import io.legado.app.ui.widget.components.filePicker.toastAllFilesAccessDenied
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.utils.BatteryOptimizationUtils
 import io.legado.app.utils.restart
-import io.legado.app.utils.takePersistablePermissionSafely
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -42,7 +34,6 @@ fun OtherConfigRouteScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
-    var showLocalFolderPicker by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -54,38 +45,31 @@ fun OtherConfigRouteScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val selectDocTree = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            it.takePersistablePermissionSafely(context)
-            viewModel.onIntent(OtherConfigIntent.DefaultBookTreeUriChanged(it.toString()))
-        }
-    }
-
-    val selectTxtArchiveDocTree = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            it.takePersistablePermissionSafely(context)
-            viewModel.onIntent(OtherConfigIntent.TxtArchiveTreeUriChanged(it.toString()))
-            viewModel.onIntent(OtherConfigIntent.TxtArchiveEnabledChanged(true))
-        }
-    }
-
-    val selectConvertToLocalBookDocTree = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let { ConvertToLocalLocationStore.save(it) }
-    }
+    val folderPicker = rememberLocalFolderPicker()
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                OtherConfigEffect.OpenSystemDirectory -> selectDocTree.launch(systemFolderPickerInitialUri(state.defaultBookTreeUri))
-                OtherConfigEffect.OpenTxtArchiveSystemDirectory -> selectTxtArchiveDocTree.launch(null)
-                OtherConfigEffect.OpenConvertToLocalBookDirectory ->
-                    selectConvertToLocalBookDocTree.launch(null)
+                OtherConfigEffect.OpenSystemDirectory -> folderPicker.launch(
+                    startPath = state.defaultBookTreeUri,
+                ) { dir ->
+                    viewModel.onIntent(
+                        OtherConfigIntent.DefaultBookTreeUriChanged(Uri.fromFile(dir).toString())
+                    )
+                }
+                OtherConfigEffect.OpenTxtArchiveSystemDirectory -> folderPicker.launch(
+                    startPath = state.txtArchiveTreeUri,
+                ) { dir ->
+                    viewModel.onIntent(
+                        OtherConfigIntent.TxtArchiveTreeUriChanged(Uri.fromFile(dir).toString())
+                    )
+                    viewModel.onIntent(OtherConfigIntent.TxtArchiveEnabledChanged(true))
+                }
+                OtherConfigEffect.OpenConvertToLocalBookDirectory -> folderPicker.launch(
+                    startPath = ConvertToLocalLocationStore.dirUri.value,
+                ) { dir ->
+                    ConvertToLocalLocationStore.save(Uri.fromFile(dir))
+                }
                 OtherConfigEffect.RestartWebService -> {
                     if (WebService.isRun) {
                         WebService.stop(context)
@@ -122,35 +106,14 @@ fun OtherConfigRouteScreen(
         onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
         onSelectLocalDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
-            ensureAllFilesAccess(
-                context = context,
-                rationaleRes = R.string.local_folder_picker_rationale,
-                onGranted = { showLocalFolderPicker = true },
-                onDenied = { context.toastAllFilesAccessDenied() },
-            )
-        },
-        onSelectSysDir = {
-            viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestSystemDirectory)
-        },
-    )
-
-    LocalFolderPickerSheet(
-        show = showLocalFolderPicker,
-        onDismissRequest = { showLocalFolderPicker = false },
-        startPath = state.defaultBookTreeUri,
-        onFolderSelected = { dir ->
-            showLocalFolderPicker = false
-            viewModel.onIntent(
-                OtherConfigIntent.DefaultBookTreeUriChanged(Uri.fromFile(dir).toString())
-            )
         },
     )
 
     FilePickerSheet(
         show = state.activeOverlay == OtherConfigOverlay.TxtArchiveFilePicker,
         onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
-        onSelectSysDir = {
+        onSelectLocalDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestTxtArchiveDirectory)
         },
@@ -159,7 +122,7 @@ fun OtherConfigRouteScreen(
     FilePickerSheet(
         show = state.activeOverlay == OtherConfigOverlay.ConvertToLocalBookFilePicker,
         onDismissRequest = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
-        onSelectSysDir = {
+        onSelectLocalDir = {
             viewModel.onIntent(OtherConfigIntent.DismissOverlay)
             viewModel.onIntent(OtherConfigIntent.RequestConvertToLocalBookDirectory)
         },
@@ -196,6 +159,7 @@ fun OtherConfigRouteScreen(
         onDismiss = { viewModel.onIntent(OtherConfigIntent.DismissOverlay) },
     )
 
+    LocalFolderPickerHost(folderPicker)
 }
 
 private const val RESTART_DELAY_MILLIS = 3_000L

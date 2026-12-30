@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.read
 
+import io.legado.app.utils.displayNameCompat
+import io.legado.app.utils.openInputStreamCompat
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -66,26 +68,11 @@ class BookmarkBadgeDelegate(
             ?.lowercase()
             ?.takeIf { it.isNotBlank() && it.length <= 6 } ?: "img"
         val target = File(context.filesDir, "bookmark_badge.$ext")
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        uri.openInputStreamCompat(context)?.use { input ->
             target.outputStream().use { output -> input.copyTo(output) }
         } ?: throw FileNotFoundException(uri.toString())
         return target.absolutePath
     }
 
-    private fun queryDisplayName(uri: Uri): String? {
-        return context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index) else null
-            } else {
-                null
-            }
-        }
-    }
+    private fun queryDisplayName(uri: Uri): String? = uri.displayNameCompat(context)
 }

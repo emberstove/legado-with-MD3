@@ -3,7 +3,6 @@ package io.legado.app.ui.book.source.manage
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,6 +97,12 @@ import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import android.net.Uri
+import java.io.File
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 
 @Composable
 fun BookSourceRouteScreen(
@@ -232,20 +237,17 @@ fun BookSourceScreen(
             onIntent(BookSourceIntent.CancelCheck)
         }
     }
-    val importDocument =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let {
-                onIntent(BookSourceIntent.Import(it.toString()))
-            }
+    val filePicker = rememberLocalFilePicker()
+    val importDocument = {
+        filePicker.pickFile(extensions = listOf("json", "txt")) { file ->
+            onIntent(BookSourceIntent.Import(Uri.fromFile(file).toString()))
         }
+    }
     val qrCodeImport =
         rememberLauncherForActivityResult(QrCodeResult()) { result ->
             result?.let { onIntent(BookSourceIntent.Import(it)) }
         }
-    val exportDocument =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            uri?.let { onIntent(BookSourceIntent.Export(it, pendingExportIds)) }
-        }
+    val folderPicker = rememberLocalFolderPicker()
     // 返回键/侧滑逐层回退：先关当前最上层弹窗，再退搜索、清多选，最后才退出书源管理页。
     // 顶部左上角返回按钮复用同一逻辑，避免手势和按钮行为不一致。
     val hasImportDialog = state.importState != BaseImportUiState.Idle
@@ -279,9 +281,16 @@ fun BookSourceScreen(
         show = showExportSheet,
         onDismissRequest = { showExportSheet = false },
         title = stringResource(R.string.export),
-        onSelectSysDir = {
+        onSelectLocalDir = {
             showExportSheet = false
-            exportDocument.launch("bookSource.json")
+            folderPicker.launch { dir ->
+                onIntent(
+                    BookSourceIntent.Export(
+                        Uri.fromFile(File(dir, "bookSource.json")),
+                        pendingExportIds,
+                    )
+                )
+            }
         },
         onUpload = {
             showExportSheet = false
@@ -289,6 +298,9 @@ fun BookSourceScreen(
         },
         allowExtensions = arrayOf("json"),
     )
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
+
     SourceInputDialog(
         show = showOnlineImport,
         title = stringResource(R.string.import_on_line),
@@ -645,9 +657,7 @@ fun BookSourceScreen(
                 sort != null -> onIntent(BookSourceIntent.SetSort(sort))
                 id == "sort_desc" -> onIntent(BookSourceIntent.ToggleSortDirection)
                 id == "group_manage" -> groupManage = true
-                id == "import_local" -> importDocument.launch(
-                    arrayOf("application/json", "text/plain", "text/*")
-                )
+                id == "import_local" -> importDocument()
                 id == "import_by_qr_code" -> qrCodeImport.launch(null)
                 id == "import_on_line" -> showOnlineImport = true
                 id == "group_sources_by_domain" ->

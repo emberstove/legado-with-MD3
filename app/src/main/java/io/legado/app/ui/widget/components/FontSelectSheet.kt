@@ -1,7 +1,6 @@
 package io.legado.app.ui.widget.components
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FolderOpen
@@ -21,6 +20,8 @@ import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.R
 import io.legado.app.help.importFontFiles
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetMenuAction
@@ -34,12 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * 字体文件在各家 provider 上的 MIME 并不统一（有的直接给 application/octet-stream），
- * 只按字体 MIME 过滤会让用户“看不到自己的字体”，所以这里放开选择，
- * 导入时再按扩展名过滤。
- */
-private val fontPickMimeTypes = arrayOf("*/*")
+/** 字体文件扩展名过滤，导入时再按扩展名校验 */
+private val fontPickExtensions = listOf("ttf", "otf", "ttc")
 
 // 系统字体菜单的稳定 ID：字体名可能重复（同名不同文件），用序号定位。
 private const val FontTypefaceIdPrefix = "font_typeface:"
@@ -79,14 +76,18 @@ fun FontSelectSheet(
     val importDoneText = stringResource(R.string.font_import_done)
     val importNoneText = stringResource(R.string.font_import_none)
     val importScope = rememberCoroutineScope()
-    val importFontLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        importScope.launch {
-            val imported = withContext(Dispatchers.IO) { importFontFiles(context, uris) }
-            context.toastOnUi(if (imported > 0) importDoneText else importNoneText)
-            if (imported > 0) reloadKey++
+    val filePicker = rememberLocalFilePicker()
+    val importFont = {
+        filePicker.pickFiles(extensions = fontPickExtensions) { files ->
+            if (files.isNotEmpty()) {
+                importScope.launch {
+                    val imported = withContext(Dispatchers.IO) {
+                        importFontFiles(context, files.map(Uri::fromFile))
+                    }
+                    context.toastOnUi(if (imported > 0) importDoneText else importNoneText)
+                    if (imported > 0) reloadKey++
+                }
+            }
         }
     }
 
@@ -119,11 +120,10 @@ fun FontSelectSheet(
                 )
             }
         }.toImmutableList(),
-        // 系统文件选择器返回的 tree URI 在部分国产 ROM 上查不到内容，直接导入字体文件
-        // 不依赖目录遍历，是唯一在所有设备上都可靠的入口。
+        // 应用内选择字体文件后复制进私有字体目录，不依赖目录授权。
         endSheetActions = persistentListOf(
             SheetAction(
-                onClick = { importFontLauncher.launch(fontPickMimeTypes) },
+                onClick = importFont,
                 icon = Icons.Default.FileOpen,
                 contentDescription = stringResource(R.string.font_import),
             ),
@@ -146,4 +146,5 @@ fun FontSelectSheet(
             reloadKey = reloadKey,
         )
     }
+    LocalFilePickerHost(filePicker)
 }

@@ -90,12 +90,16 @@ class ConvertOnlineBookToLocalUseCase(
                     .take(120)
                 val fileName = "$safeName.txt"
                 // 用户自选目录时写 SAF 文件；未选或目录不可写时回退应用内私有目录。
-                val safDir = ConvertToLocalLocationStore.dirUri.value
+                val dirUri = ConvertToLocalLocationStore.dirUri.value
+                val safDir = dirUri?.takeIf { it.startsWith("content://") }
                     ?.let { DocumentFile.fromTreeUri(appCtx, it.toUri()) }
+                    ?.takeIf { it.isDirectory && it.canWrite() }
+                val fileDir = dirUri?.takeIf { it.startsWith("file://") }
+                    ?.let { Uri.parse(it).path?.let(::File) }
                     ?.takeIf { it.isDirectory && it.canWrite() }
                 safFile = runCatching { safDir?.createFile("text/plain", fileName) }.getOrNull()
                 if (safFile == null) {
-                    val dir = File(appCtx.filesDir, "online_to_local").apply { mkdirs() }
+                    val dir = fileDir ?: File(appCtx.filesDir, "online_to_local").apply { mkdirs() }
                     generatedFile = File(dir, fileName)
                 }
                 val targetUri = safFile?.uri ?: Uri.fromFile(generatedFile!!)

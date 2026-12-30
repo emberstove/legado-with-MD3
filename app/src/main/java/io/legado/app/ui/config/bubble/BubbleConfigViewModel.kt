@@ -1,5 +1,6 @@
 package io.legado.app.ui.config.bubble
 
+import io.legado.app.utils.openOutputStreamCompat
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -91,7 +92,7 @@ class BubbleConfigViewModel : ViewModel() {
             runCatching {
                 val zip = BubblePackageManager.exportZip(entry)
                 withContext(Dispatchers.IO) {
-                    val output = appCtx.contentResolver.openOutputStream(Uri.parse(targetUri))
+                    val output = Uri.parse(targetUri).openOutputStreamCompat(appCtx)
                         ?: error("无法写入所选文件")
                     output.use { stream ->
                         zip.inputStream().use { input -> input.copyTo(stream) }

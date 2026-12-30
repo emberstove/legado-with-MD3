@@ -87,7 +87,7 @@ fun HighlightRuleConfigSheet(
         show = showImportSheet,
         onDismissRequest = { showImportSheet = false },
         title = stringResource(R.string.highlight_rule_config),
-        onSelectSysFile = {
+        onSelectFile = {
             showImportSheet = false
             onIntent(ReadBookIntent.OpenHighlightRuleImportPicker)
         },

@@ -48,6 +48,8 @@ import io.legado.app.model.ReadBook
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.importComponents.ImportItemWrapper
 import io.legado.app.ui.widget.components.importComponents.ImportStatus
+import io.legado.app.utils.openOutputStreamCompat
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.isAbsUrl
@@ -1346,7 +1348,7 @@ class CloudTtsViewModel(
 
     private fun importHttpTtsFile(uri: Uri) = viewModelScope.launch {
         val text = withContext(Dispatchers.IO) {
-            application.contentResolver.openInputStream(uri)?.bufferedReader()
+            uri.openInputStreamCompat(application)?.bufferedReader()
                 ?.use { it.readText() }
         }
         if (!text.isNullOrBlank()) importHttpTtsSource(text)
@@ -1484,7 +1486,7 @@ class CloudTtsViewModel(
     private fun exportHttpTtsFile(uri: Uri) = viewModelScope.launch {
         withContext(Dispatchers.IO) {
             val json = httpTtsRepository.exportJson()
-            application.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+            uri.openOutputStreamCompat(application)?.use { it.write(json.toByteArray()) }
         }
         toast(application.getString(R.string.export_success))
     }

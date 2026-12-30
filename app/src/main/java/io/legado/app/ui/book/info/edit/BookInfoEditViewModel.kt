@@ -18,6 +18,7 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.removeType
 import io.legado.app.model.ReadBook
+import io.legado.app.utils.mimeTypeCompat
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.externalFiles
@@ -176,7 +177,7 @@ class BookInfoEditViewModel(
     fun coverChangeTo(context: Context, uri: Uri) {
         execute {
             runCatching {
-                val suffix = context.contentResolver.getType(uri)?.substringAfterLast("/") ?: "jpg"
+                val suffix = uri.mimeTypeCompat(context)?.substringAfterLast("/") ?: "jpg"
                 val coversDir = FileUtils.createFolderIfNotExist(context.externalFiles, "covers")
                 val tempFile = File(coversDir, "${System.currentTimeMillis()}.tmp")
                 uri.inputStream(context).getOrThrow().use { inputStream ->

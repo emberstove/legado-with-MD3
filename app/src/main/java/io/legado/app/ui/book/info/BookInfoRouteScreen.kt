@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.info
 
+import android.net.Uri
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +39,8 @@ import io.legado.app.help.security.BiometricUnlockLauncher
 import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.login.SourceLoginJsExtensions
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.utils.RealPathUtil
 import io.legado.app.utils.externalFiles
 import io.legado.app.utils.isContentScheme
@@ -100,17 +103,7 @@ fun BookInfoRouteScreen(
     val noPasswordHint = stringResource(R.string.private_content_no_password)
     var showSelectBooksDirSheet by remember { mutableStateOf(false) }
 
-    val localBookTreeSelect =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            if (RealPathUtil.getTreePath(uri)?.startsWith(appCtx.externalFiles.parent!!) == true) {
-                return@rememberLauncherForActivityResult
-            }
-            if (uri.isContentScheme()) {
-                uri.takePersistablePermissionSafely(activity)
-            }
-            viewModel.onIntent(BookInfoIntent.SetDefaultBookTreeUri(uri.toString()))
-        }
+    val folderPicker = rememberLocalFolderPicker()
 
     LaunchedEffect(bookUrl, name, author, origin, coverPath, viewModel) {
         viewModel.initData(
@@ -259,9 +252,13 @@ fun BookInfoRouteScreen(
         show = showSelectBooksDirSheet,
         onDismissRequest = { showSelectBooksDirSheet = false },
         title = stringResource(R.string.select_book_folder),
-        onSelectSysDir = {
+        onSelectLocalDir = {
             showSelectBooksDirSheet = false
-            localBookTreeSelect.launch(null)
+            folderPicker.launch { dir ->
+                viewModel.onIntent(
+                    BookInfoIntent.SetDefaultBookTreeUri(Uri.fromFile(dir).toString())
+                )
+            }
         },
     )
     // 详情页是普通 nav3 目的地（覆盖层 + 零转场）：封面飞行由形变舞台负责，
@@ -290,6 +287,7 @@ fun BookInfoRouteScreen(
         onOpenRecovered = onOpenRecoveredChapter,
         onPasswordSettings = onOpenSettings,
     )
+    LocalFolderPickerHost(folderPicker)
 }
 
 private fun runSourceCallback(

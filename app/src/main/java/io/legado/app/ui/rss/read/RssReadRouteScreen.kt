@@ -4,25 +4,19 @@ package io.legado.app.ui.rss.read
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Process
-import android.provider.DocumentsContract
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.MimeTypeMap
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +57,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
+import java.io.File
 import io.legado.app.constant.AppConst
 import io.legado.app.help.http.CookieManager
 import io.legado.app.ui.login.SourceLoginType
@@ -71,6 +66,8 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.button.ConfirmDismissButtonsRow
 import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.log.AppLogSheet
@@ -138,7 +135,7 @@ fun RssReadRouteScreen(
         mutableStateOf<WebChromeClient.CustomViewCallback?>(null)
     }
     var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
-    var filePickerInFlight by remember { mutableStateOf(false) }
+    var pickerOpened by remember { mutableStateOf(false) }
 
     fun finishFileChooser(uris: Array<Uri>? = null) {
         val callback = fileChooserCallback
@@ -146,14 +143,15 @@ fun RssReadRouteScreen(
         callback?.onReceiveValue(uris)
     }
 
-    val filePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        filePickerInFlight = false
-        if (fileChooserCallback != null) {
-            val uris = result.data?.takeIf { result.resultCode == Activity.RESULT_OK }
-                ?.selectedDocuments(context)
-            finishFileChooser(uris)
+    val filePicker = rememberLocalFilePicker()
+    LocalFilePickerHost(filePicker)
+    // 取消应用内选择器时也要回调 WebView，否则网页的上传按钮会一直处于等待状态
+    LaunchedEffect(filePicker.visible) {
+        if (filePicker.visible) {
+            pickerOpened = true
+        } else if (pickerOpened) {
+            pickerOpened = false
+            if (fileChooserCallback != null) finishFileChooser(null)
         }
     }
 
@@ -203,23 +201,32 @@ fun RssReadRouteScreen(
             },
             onHideCustomView = { hideCustomView() },
             onShowFileChooser = { callback, params ->
-                if (filePickerInFlight ||
+                if (fileChooserCallback != null ||
                     (params.mode != FileChooserParams.MODE_OPEN &&
                         params.mode != FileChooserParams.MODE_OPEN_MULTIPLE)
                 ) {
                     false
                 } else {
                     fileChooserCallback = callback
-                    filePickerInFlight = true
-                    try {
-                        filePicker.launch(params.openDocumentIntent())
-                        true
-                    } catch (_: ActivityNotFoundException) {
-                        fileChooserCallback = null
-                        filePickerInFlight = false
-                        context.toastOnUi(R.string.can_not_open)
-                        false
+                    val extensions = acceptTypesToExtensions(params.acceptTypes)
+                    val onPicked: (List<File>) -> Unit = { files ->
+                        if (fileChooserCallback != null) {
+                            val uris = files.mapNotNull { file ->
+                                runCatching {
+                                    FileProvider.getUriForFile(context, AppConst.authority, file)
+                                }.getOrElse { Uri.fromFile(file) }
+                            }.toTypedArray()
+                            finishFileChooser(uris.takeIf { it.isNotEmpty() })
+                        }
                     }
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        filePicker.pickFiles(extensions = extensions, onPicked = onPicked)
+                    } else {
+                        filePicker.pickFile(extensions = extensions) { file ->
+                            onPicked(listOf(file))
+                        }
+                    }
+                    true
                 }
             },
             onPageStarted = { finishFileChooser() },
@@ -654,43 +661,6 @@ private data class RedirectRequest(
     val onResult: (Boolean) -> Unit,
 )
 
-private fun FileChooserParams.openDocumentIntent(): Intent {
-    val mimeTypes = acceptTypes.filter { it.isNotBlank() }.map { acceptType ->
-        val type = acceptType.trim().lowercase()
-        if (type.startsWith('.')) {
-            MimeTypeMap.getSingleton().getMimeTypeFromExtension(type.drop(1)) ?: "*/*"
-        } else {
-            type
-        }
-    }.distinct()
-    return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-        addCategory(Intent.CATEGORY_OPENABLE)
-        type = mimeTypes.singleOrNull() ?: "*/*"
-        if (mimeTypes.size > 1 && "*/*" !in mimeTypes) {
-            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
-        }
-        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-    }
-}
-
-private fun Intent.selectedDocuments(context: Context): Array<Uri>? {
-    val files = buildList {
-        data?.let(::add)
-        clipData?.let { clip ->
-            repeat(clip.itemCount) { index -> clip.getItemAt(index).uri?.let(::add) }
-        }
-    }.distinct()
-    // Only pass documents for which the picker granted this app read access.
-    return files.takeIf { selected ->
-        selected.isNotEmpty() && selected.all { uri ->
-            DocumentsContract.isDocumentUri(context, uri) &&
-                context.checkUriPermission(
-                    uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION
-                ) == PackageManager.PERMISSION_GRANTED
-        }
-    }?.toTypedArray()
-}
-
 @Composable
 private fun FavoriteEditSheet(
     show: Boolean,
@@ -746,3 +716,34 @@ private fun FavoriteEditSheet(
 
 private const val BLANK_HTML = "about:blank"
 private const val DATA_HTML = "data:text/html;charset=utf-8;base64,"
+
+/** 把 WebView 的 acceptTypes 转成应用内选择器使用的扩展名列表；空表示不限制。 */
+private fun acceptTypesToExtensions(acceptTypes: Array<String>?): List<String>? {
+    if (acceptTypes.isNullOrEmpty()) return null
+    val result = LinkedHashSet<String>()
+    for (raw in acceptTypes) {
+        val type = raw.trim().lowercase()
+        if (type.isEmpty() || type == "*/*" || type == "*") return null
+        when {
+            type.startsWith('.') -> result.add(type.drop(1))
+            type == "image/*" -> result.addAll(
+                listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
+            )
+            type == "audio/*" -> result.addAll(
+                listOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus")
+            )
+            type == "video/*" -> result.addAll(
+                listOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v")
+            )
+            type == "text/*" -> result.addAll(listOf("txt", "md", "json", "csv", "log"))
+            type.contains('/') -> {
+                val ext = android.webkit.MimeTypeMap.getSingleton()
+                    .getExtensionFromMimeType(type)
+                if (ext.isNullOrBlank()) return null
+                result.add(ext)
+            }
+            else -> result.add(type)
+        }
+    }
+    return result.takeIf { it.isNotEmpty() }?.toList()
+}

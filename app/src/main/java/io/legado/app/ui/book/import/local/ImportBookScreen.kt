@@ -2,8 +2,6 @@ package io.legado.app.ui.book.import.local
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,9 +64,10 @@ import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
 import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerSheet
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.filePicker.ensureAllFilesAccess
-import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
 import io.legado.app.ui.widget.components.filePicker.toastAllFilesAccessDenied
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.list.ListScaffold
@@ -242,18 +241,8 @@ fun ImportBookRouteScreen(
     var pendingSingleAddBook by remember { mutableStateOf<ImportBook?>(null) }
     var fileNameJs by remember { mutableStateOf("") }
     var pickerTarget by remember { mutableStateOf(ImportFolderPickTarget.IMPORT_FOLDER) }
-    var pendingInitialUri by remember { mutableStateOf<Uri?>(null) }
     var showLocalFolderPicker by remember { mutableStateOf(false) }
-    val selectDocTree = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        viewModel.dispatch(ImportBookIntent.FolderPicked(uri, pickerTarget))
-    }
-    val selectBookFiles = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        viewModel.dispatch(ImportBookIntent.BookFilesPicked(uris))
-    }
+    val filePicker = rememberLocalFilePicker()
     val handleBack = {
         when {
             uiState.selectedIds.isNotEmpty() -> viewModel.dispatch(ImportBookIntent.ClearSelection)
@@ -270,7 +259,6 @@ fun ImportBookRouteScreen(
                     // 不再直接甩给系统选择器：先让用户选“应用内选择”或“系统选择器”，
                     // 前者可直接打开内部存储根目录 / Download 根目录（SAF 不允许选）。
                     pickerTarget = effect.target
-                    pendingInitialUri = effect.initialUri
                     showFolderPicker = true
                 }
 
@@ -331,21 +319,12 @@ fun ImportBookRouteScreen(
                 onDenied = { context.toastAllFilesAccessDenied() },
             )
         },
-        onSelectSysDir = {
-            showFolderPicker = false
-            runCatching {
-                selectDocTree.launch(systemFolderPickerInitialUri(pendingInitialUri?.toString()))
-            }
-        },
         onSelectBookFiles = {
-            selectBookFiles.launch(
-                arrayOf(
-                    "text/plain", "text/markdown", "application/epub+zip", "application/pdf",
-                    "application/x-mobipocket-ebook", "application/vnd.amazon.ebook",
-                    "application/zip", "application/x-rar-compressed",
-                    "application/x-7z-compressed", "application/octet-stream",
+            filePicker.pickFiles(extensions = importBookExtensions) { files ->
+                viewModel.dispatch(
+                    ImportBookIntent.BookFilesPicked(files.map(Uri::fromFile))
                 )
-            )
+            }
         },
     )
 
@@ -358,7 +337,13 @@ fun ImportBookRouteScreen(
             viewModel.dispatch(ImportBookIntent.FolderPicked(Uri.fromFile(dir), pickerTarget))
         },
     )
+    LocalFilePickerHost(filePicker)
 }
+
+private val importBookExtensions = listOf(
+    "txt", "md", "markdown", "epub", "pdf", "mobi", "azw", "azw3", "umd",
+    "zip", "rar", "7z", "cbz", "cbr",
+)
 
 @Composable
 fun ImportBookScreen(
@@ -375,7 +360,6 @@ fun ImportBookScreen(
     pendingSingleAddBook: ImportBook?,
     onPendingSingleAddBookChange: (ImportBook?) -> Unit,
     onSelectLocalDir: () -> Unit,
-    onSelectSysDir: () -> Unit,
     onSelectBookFiles: () -> Unit,
 ) {
     BackHandler(
@@ -387,7 +371,6 @@ fun ImportBookScreen(
         onDismissRequest = { onShowFolderPickerChange(false) },
         title = stringResource(R.string.select_folder),
         onSelectLocalDir = onSelectLocalDir,
-        onSelectSysDir = onSelectSysDir,
     )
 
     AppAlertDialog(

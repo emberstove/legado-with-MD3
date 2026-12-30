@@ -72,7 +72,7 @@ import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.ui.association.OnLineImportActivity
-import androidx.activity.result.contract.ActivityResultContracts
+import io.legado.app.ui.widget.components.filePicker.showLocalFolderPickerDialog
 import io.legado.app.utils.ACache
 import io.legado.app.utils.GSON
 import io.legado.app.utils.applyDayNight
@@ -149,14 +149,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             else -> sysConfiguration.isNightMode
         }
     private var appliedDarkTheme: Boolean? = null
-    private val selectImageDir =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) {
-                ACache.get().put(imagePathKey, uri.toString())
-                saveImage(pendingSaveImage, uri)
-            }
-        }
-
     private var pendingSaveImage: String? = null
 
     private lateinit var currentWebView: WebView
@@ -687,16 +679,24 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
 
     private fun selectSaveFolder(webPic: String?) {
         val lastPath = ACache.get().getAsString(imagePathKey)
+        val lastLabel = lastPath?.let { raw ->
+            if (raw.startsWith("file://")) Uri.parse(raw).path ?: raw else raw
+        }
         val options = buildList {
-            if (!lastPath.isNullOrEmpty()) add(lastPath)
-            add(getString(R.string.sys_folder_picker))
+            if (!lastLabel.isNullOrEmpty()) add(lastLabel)
+            add(getString(R.string.local_folder_picker))
         }
         requireContext().selector(R.string.select_folder, options) { _, index ->
             if (!lastPath.isNullOrEmpty() && index == 0) {
                 saveImage(webPic, lastPath.toUri())
             } else {
                 pendingSaveImage = webPic
-                selectImageDir.launch(null)
+                showLocalFolderPickerDialog(requireContext(), lastPath) { dir ->
+                    val uri = Uri.fromFile(dir)
+                    ACache.get().put(imagePathKey, uri.toString())
+                    saveImage(pendingSaveImage, uri)
+                    pendingSaveImage = null
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.import.remote
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -61,8 +62,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.R
-import io.legado.app.ui.widget.components.filePicker.systemFolderPickerInitialUri
 import io.legado.app.constant.AppConst
 import io.legado.app.data.entities.Server
 import io.legado.app.lib.dialogs.alert
@@ -118,11 +120,7 @@ fun RemoteBookRouteScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var dialogState by remember { mutableStateOf<RemoteBookDialog?>(null) }
     var showSheet by remember { mutableStateOf<RemoteBookSheet?>(null) }
-    val selectDocTree = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        viewModel.dispatch(RemoteBookIntent.BookFolderPicked(uri))
-    }
+    val folderPicker = rememberLocalFolderPicker()
 
     AppAlertDialog(
         data = dialogState as? RemoteBookDialog.DownloadArchive,
@@ -218,7 +216,9 @@ fun RemoteBookRouteScreen(
             when (effect) {
                 is RemoteBookEffect.OpenBook -> context.startActivityForBook(effect.book)
                 is RemoteBookEffect.RequestBookFolderPicker -> {
-                    selectDocTree.launch(systemFolderPickerInitialUri(effect.initialUri?.toString()))
+                    folderPicker.launch(startPath = effect.initialUri?.toString()) { dir ->
+                        viewModel.dispatch(RemoteBookIntent.BookFolderPicked(Uri.fromFile(dir)))
+                    }
                 }
 
                 is RemoteBookEffect.ShowArchiveEntries -> {
@@ -259,6 +259,7 @@ fun RemoteBookRouteScreen(
         onOpenServers = { showSheet = RemoteBookSheet.Servers },
         onRequestReimport = { dialogState = RemoteBookDialog.ReImport(it) },
     )
+    LocalFolderPickerHost(folderPicker)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)

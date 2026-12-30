@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.data.entities.Bookmark
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.theme.adaptiveHorizontalPadding
@@ -95,14 +97,7 @@ fun AllBookmarkRouteScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var exportMarkdown by remember { mutableStateOf(false) }
     var exportBook by remember { mutableStateOf<BookmarkBookKey?>(null) }
-    val exportLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-            val book = exportBook
-            if (uri != null && book != null) {
-                viewModel.onIntent(AllBookmarkIntent.Export(uri, exportMarkdown, book))
-            Toast.makeText(context, context.getString(R.string.export_started), Toast.LENGTH_SHORT).show()
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
     LaunchedEffect(viewModel) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
@@ -120,10 +115,18 @@ fun AllBookmarkRouteScreen(
         onRequestExport = { book, markdown ->
             exportBook = book
             exportMarkdown = markdown
-            exportLauncher.launch(null)
+            folderPicker.launch { dir ->
+                viewModel.onIntent(AllBookmarkIntent.Export(Uri.fromFile(dir), markdown, book))
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.export_started),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         },
         onBack = onBack,
     )
+    LocalFolderPickerHost(folderPicker)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

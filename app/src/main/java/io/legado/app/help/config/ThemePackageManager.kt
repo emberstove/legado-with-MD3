@@ -13,6 +13,9 @@ import io.legado.app.domain.model.CoverAlbumImageInput
 import io.legado.app.domain.model.settings.ThemeExportData
 import io.legado.app.domain.usecase.CoverAlbumUseCase
 import io.legado.app.utils.EncoderUtils
+import io.legado.app.utils.displayNameCompat
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.openOutputStreamCompat
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +88,7 @@ class ThemePackageManager(
             }
 
             val rawConfig = themeData ?: themePackageSettingsGateway.exportCurrent()
-            context.contentResolver.openOutputStream(uri)?.use { output ->
+            uri.openOutputStreamCompat(context)?.use { output ->
                 ZipOutputStream(BufferedOutputStream(output)).use { zip ->
                     val assetEntries = exportAssets(zip, rawConfig)
                     val coverData = exportCoverAlbums(
@@ -193,7 +196,7 @@ class ThemePackageManager(
 
     suspend fun importLegacyJson(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runSuspendCatching {
-            val json = context.contentResolver.openInputStream(uri)?.use {
+            val json = uri.openInputStreamCompat(context)?.use {
                 it.bufferedReader().readText()
             } ?: error("无法读取旧主题配置")
             val preparedTheme = ThemeImportExport.prepareLegacyJson(json)
@@ -391,7 +394,7 @@ class ThemePackageManager(
         uri: Uri,
         root: File,
     ) {
-        context.contentResolver.openOutputStream(uri)?.use { output ->
+        uri.openOutputStreamCompat(context)?.use { output ->
             ZipOutputStream(BufferedOutputStream(output)).use { zip ->
                 root.walkTopDown()
                     .filter(File::isFile)
@@ -880,15 +883,7 @@ class ThemePackageManager(
         uri: Uri,
         packageName: String? = null,
     ): String {
-        val displayName = context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
+        val displayName = uri.displayNameCompat(context)
         val rawName = packageName
             ?.takeIf(String::isNotBlank)
             ?: displayName?.substringBeforeLast('.')
@@ -906,7 +901,7 @@ class ThemePackageManager(
         var entryCount = 0
         var totalBytes = 0L
         val entryNames = mutableSetOf<String>()
-        val input = context.contentResolver.openInputStream(uri)
+        val input = uri.openInputStreamCompat(context)
             ?: error("无法读取主题包")
         ZipInputStream(BufferedInputStream(input)).use { zip ->
             while (true) {
@@ -1068,8 +1063,8 @@ class ThemePackageManager(
     )
 
     private fun openSource(path: String): InputStream {
-        return if (path.startsWith("content://")) {
-            context.contentResolver.openInputStream(Uri.parse(path))
+        return if (path.startsWith("content://") || path.startsWith("file://")) {
+            Uri.parse(path).openInputStreamCompat(context)
                 ?: error("无法读取主题资源")
         } else {
             File(path).inputStream()

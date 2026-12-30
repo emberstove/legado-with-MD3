@@ -1,17 +1,15 @@
 package io.legado.app.ui.config.bubble
 
+import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.help.config.BubblePackageManager
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -22,22 +20,7 @@ fun BubbleConfigRouteScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var pendingExport by remember { mutableStateOf<BubblePackageManager.Entry?>(null) }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        uri?.let { viewModel.onIntent(BubbleConfigIntent.Import(it.toString())) }
-    }
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip"),
-    ) { uri ->
-        val entry = pendingExport
-        pendingExport = null
-        if (uri != null && entry != null) {
-            viewModel.onIntent(BubbleConfigIntent.Export(entry, uri.toString()))
-        }
-    }
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
@@ -53,12 +36,18 @@ fun BubbleConfigRouteScreen(
         state = state,
         onIntent = viewModel::onIntent,
         onBackClick = onBackClick,
-        onImportZip = { types ->
-            importLauncher.launch(types)
+        onImportZip = { extensions ->
+            filePicker.pickFile(extensions = extensions) { file ->
+                viewModel.onIntent(BubbleConfigIntent.Import(Uri.fromFile(file).toString()))
+            }
         },
         onExportZip = { entry ->
-            pendingExport = entry
-            exportLauncher.launch("${entry.dirName}.zip")
+            filePicker.saveFile(suggestedName = "${entry.dirName}.zip") { file ->
+                viewModel.onIntent(
+                    BubbleConfigIntent.Export(entry, Uri.fromFile(file).toString())
+                )
+            }
         },
     )
+    LocalFilePickerHost(filePicker)
 }

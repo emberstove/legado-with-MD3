@@ -9,18 +9,21 @@ import com.google.zxing.Result
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityQrcodeCaptureBinding
+import io.legado.app.ui.widget.components.filePicker.showLocalFilePickerDialog
 import io.legado.app.utils.QRCodeUtils
-import io.legado.app.utils.SelectImageContract
 import io.legado.app.utils.launch
-import io.legado.app.utils.readBytes
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class QrCodeActivity : BaseActivity<ActivityQrcodeCaptureBinding>(), ScanResultCallback {
 
     override val binding by viewBinding(ActivityQrcodeCaptureBinding::inflate)
 
-    private val selectQrImage = registerForActivityResult(SelectImageContract()) {
-        it.uri?.readBytes(this)?.let { bytes ->
+    private fun selectQrImage() {
+        showLocalFilePickerDialog(
+            context = this,
+            extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif"),
+        ) { file ->
+            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@showLocalFilePickerDialog
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             onScanResultCallback(QRCodeUtils.parseCodeResult(bitmap))
         }
@@ -42,7 +45,7 @@ class QrCodeActivity : BaseActivity<ActivityQrcodeCaptureBinding>(), ScanResultC
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.action_choose_from_gallery -> selectQrImage.launch()
+            R.id.action_choose_from_gallery -> selectQrImage()
         }
         return super.onCompatOptionsItemSelected(item)
     }

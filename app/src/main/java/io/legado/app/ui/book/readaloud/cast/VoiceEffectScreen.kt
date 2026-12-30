@@ -2,8 +2,6 @@ package io.legado.app.ui.book.readaloud.cast
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +37,8 @@ import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.effect.VoiceEffectAudio
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.CastFieldSpec
 import io.legado.app.ui.widget.components.CastFieldStack
@@ -62,6 +62,7 @@ import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -105,25 +106,27 @@ fun VoiceEffectScreen(
     // 试听用的池与音色记在页面级：它不属于任何一份预设，换着预设听同一把声音才比得出差别
     val audition = remember { EffectAuditionState() }
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let {
-            readEffectDocument(context, it) { onIntent(VoiceEffectIntent.ImportFrom(it)) }
-        }
-    }
-    val exporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        uri?.let { onIntent(VoiceEffectIntent.ExportTo(it)) }
-    }
+    val filePicker = rememberLocalFilePicker()
     LaunchedEffect(effects) {
         effects.collectLatest { effect ->
             when (effect) {
                 is VoiceEffectEffect.ShowToast -> context.toastOnUi(effect.message)
-                VoiceEffectEffect.OpenImporter -> importer.launch(arrayOf("application/json", "*/*"))
-                is VoiceEffectEffect.SaveExporter -> exporter.launch(effect.fileName)
+                VoiceEffectEffect.OpenImporter -> filePicker.pickFile(
+                    extensions = listOf("json", "txt"),
+                ) { file ->
+                    readEffectDocument(context, Uri.fromFile(file)) {
+                        onIntent(VoiceEffectIntent.ImportFrom(it))
+                    }
+                }
+                is VoiceEffectEffect.SaveExporter -> filePicker.saveFile(
+                    suggestedName = effect.fileName,
+                ) { file ->
+                    onIntent(VoiceEffectIntent.ExportTo(Uri.fromFile(file)))
+                }
             }
         }
     }
+    LocalFilePickerHost(filePicker)
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -446,7 +449,7 @@ private fun VoiceEffectEditDialog(
 
 private fun readEffectDocument(context: Context, uri: Uri, onText: (String) -> Unit) {
     runCatching {
-        context.contentResolver.openInputStream(uri)?.use { it.reader().readText() }
+        uri.openInputStreamCompat(context)?.use { it.reader().readText() }
     }.getOrNull()?.let(onText)
 }
 

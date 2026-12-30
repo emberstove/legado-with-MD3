@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read
 
+import io.legado.app.utils.openInputStreamCompat
 import android.content.Context
 import android.net.Uri
 import io.legado.app.data.repository.ReadSettingsRepository
@@ -148,7 +149,7 @@ class ReadButtonConfigDelegate(
         Coroutine.async(scope, Dispatchers.IO) {
             val iconFile = File(context.filesDir, "$directoryName/$id.png")
             iconFile.parentFile?.mkdirs()
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            uri.openInputStreamCompat(context)?.use { input ->
                 iconFile.outputStream().use { output -> input.copyTo(output) }
             }
             host.applyConfigUpdate(update(iconFile.absolutePath))

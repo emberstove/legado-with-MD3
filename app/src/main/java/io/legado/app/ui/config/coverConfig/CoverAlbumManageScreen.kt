@@ -1,7 +1,6 @@
 package io.legado.app.ui.config.coverConfig
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +53,8 @@ import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.button.AppIconButton
 import io.legado.app.ui.widget.components.button.series.SmallPlainButton
 import io.legado.app.ui.widget.components.card.GlassCard
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
@@ -75,31 +76,25 @@ fun CoverAlbumManageRouteScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var imageTargetAlbumId by remember { mutableStateOf<String?>(null) }
-    var imageTargetIsDark by remember { mutableStateOf(false) }
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetMultipleContents()
-    ) { uris ->
-        val albumId = imageTargetAlbumId
-        imageTargetAlbumId = null
-        if (albumId != null && uris.isNotEmpty()) {
-            viewModel.onIntent(
-                CoverAlbumIntent.ImagesSelected(
-                    albumId = albumId,
-                    isDark = imageTargetIsDark,
-                    uriStrings = uris.map { it.toString() },
-                )
-            )
-        }
-    }
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is CoverAlbumEffect.SelectImages -> {
-                    imageTargetAlbumId = effect.albumId
-                    imageTargetIsDark = effect.isDark
-                    imagePicker.launch("image/*")
+                    val albumId = effect.albumId
+                    val isDark = effect.isDark
+                    filePicker.pickFiles(extensions = coverImageExtensions) { files ->
+                        if (files.isNotEmpty()) {
+                            viewModel.onIntent(
+                                CoverAlbumIntent.ImagesSelected(
+                                    albumId = albumId,
+                                    isDark = isDark,
+                                    uriStrings = files.map { Uri.fromFile(it).toString() },
+                                )
+                            )
+                        }
+                    }
                 }
 
                 is CoverAlbumEffect.ShowMessage -> context.toastOnUi(effect.message)
@@ -112,7 +107,10 @@ fun CoverAlbumManageRouteScreen(
         onIntent = viewModel::onIntent,
         onBackClick = onBackClick,
     )
+    LocalFilePickerHost(filePicker)
 }
+
+private val coverImageExtensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

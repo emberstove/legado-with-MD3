@@ -1,6 +1,5 @@
 package io.legado.app.ui.widget.components.filePicker
 
-import android.webkit.MimeTypeMap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CloudUpload
@@ -24,9 +23,8 @@ fun FilePickerSheet(
     onDismissRequest: () -> Unit,
     title: String = stringResource(R.string.select_operation),
     onSelectLocalDir: (() -> Unit)? = null,
-    onSelectSysDir: (() -> Unit)? = null,
-    onSelectSysFile: ((Array<String>) -> Unit)? = null,
-    onSelectSysFiles: ((Array<String>) -> Unit)? = null,
+    onSelectFile: ((List<String>) -> Unit)? = null,
+    onSelectFiles: ((List<String>) -> Unit)? = null,
     onManualInput: (() -> Unit)? = null,
     onUpload: (() -> Unit)? = null,
     allowExtensions: Array<String>? = null,
@@ -44,27 +42,19 @@ fun FilePickerSheet(
             )
         }
 
-        onSelectSysDir?.let {
+        onSelectFile?.let {
             OptionCard(
-                icon = Icons.Default.FolderOpen,
-                text = stringResource(R.string.sys_folder_picker),
-                onClick = it
+                icon = Icons.AutoMirrored.Filled.InsertDriveFile,
+                text = stringResource(R.string.local_file_picker),
+                onClick = { it(extensionsOf(allowExtensions)) }
             )
         }
 
-        onSelectSysFile?.let {
+        onSelectFiles?.let {
             OptionCard(
                 icon = Icons.AutoMirrored.Filled.InsertDriveFile,
-                text = stringResource(R.string.sys_file_picker),
-                onClick = { it(typesOfExtensions(allowExtensions)) }
-            )
-        }
-
-        onSelectSysFiles?.let {
-            OptionCard(
-                icon = Icons.AutoMirrored.Filled.InsertDriveFile,
-                text = stringResource(R.string.multi_select_items),
-                onClick = { it(typesOfExtensions(allowExtensions)) }
+                text = stringResource(R.string.local_file_picker_multi),
+                onClick = { it(extensionsOf(allowExtensions)) }
             )
         }
 
@@ -86,23 +76,8 @@ fun FilePickerSheet(
     }
 }
 
-private fun typesOfExtensions(allowExtensions: Array<String>?): Array<String> {
-    val types = hashSetOf<String>()
-    if (allowExtensions.isNullOrEmpty()) {
-        types.add("*/*")
-    } else {
-        allowExtensions.forEach {
-            when (it) {
-                "*" -> types.add("*/*")
-                "txt", "xml" -> types.add("text/*")
-                else -> {
-                    val mime = MimeTypeMap.getSingleton()
-                        .getMimeTypeFromExtension(it)
-                        ?: "application/octet-stream"
-                    types.add(mime)
-                }
-            }
-        }
-    }
-    return types.toTypedArray()
+/** 把 [allowExtensions] 规整为应用内选择器使用的扩展名列表（空表示不限制） */
+private fun extensionsOf(allowExtensions: Array<String>?): List<String> {
+    if (allowExtensions.isNullOrEmpty()) return emptyList()
+    return allowExtensions.map { it.trim().trimStart('.').lowercase() }
 }

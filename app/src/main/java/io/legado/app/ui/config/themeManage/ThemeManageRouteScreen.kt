@@ -1,18 +1,15 @@
 package io.legado.app.ui.config.themeManage
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
-import io.legado.app.help.config.SavedTheme
 import io.legado.app.help.config.ThemePackageManager
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -24,49 +21,35 @@ fun ThemeManageRouteScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var exportTarget by remember { mutableStateOf<SavedTheme?>(null) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        if (uri != null) {
-            val target = exportTarget
-            exportTarget = null
-            viewModel.onIntent(
-                ThemeManageIntent.ExportPackage(
-                    uri = uri.toString(),
-                    themeName = target?.name,
-                    themeData = target?.data,
-                    savedTheme = target,
-                )
-            )
-        }
-    }
-    val importPackageLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.onIntent(ThemeManageIntent.ImportPackage(uri.toString()))
-    }
-    val importLegacyLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.onIntent(ThemeManageIntent.ImportLegacyJson(uri.toString()))
-    }
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is ThemeManageEffect.OpenExportDocument -> {
-                    exportTarget = effect.theme
-                    val name = effect.theme?.name ?: "materado_theme_${System.currentTimeMillis()}"
-                    exportLauncher.launch("$name.${ThemePackageManager.FILE_EXTENSION}")
+                    val target = effect.theme
+                    val name = target?.name ?: "materado_theme_${System.currentTimeMillis()}"
+                    filePicker.saveFile(suggestedName = "$name.${ThemePackageManager.FILE_EXTENSION}") { file ->
+                        viewModel.onIntent(
+                            ThemeManageIntent.ExportPackage(
+                                uri = Uri.fromFile(file).toString(),
+                                themeName = target?.name,
+                                themeData = target?.data,
+                                savedTheme = target,
+                            )
+                        )
+                    }
                 }
-                ThemeManageEffect.OpenImportPackage -> importPackageLauncher.launch(
-                    arrayOf("application/zip", "application/octet-stream")
-                )
-                ThemeManageEffect.OpenImportLegacyJson -> importLegacyLauncher.launch(
-                    arrayOf("application/json", "text/json")
-                )
+                ThemeManageEffect.OpenImportPackage -> filePicker.pickFile(
+                    extensions = listOf("zip"),
+                ) { file ->
+                    viewModel.onIntent(ThemeManageIntent.ImportPackage(Uri.fromFile(file).toString()))
+                }
+                ThemeManageEffect.OpenImportLegacyJson -> filePicker.pickFile(
+                    extensions = listOf("json"),
+                ) { file ->
+                    viewModel.onIntent(ThemeManageIntent.ImportLegacyJson(Uri.fromFile(file).toString()))
+                }
                 is ThemeManageEffect.LegacyMigrationFinished -> {
                     val message = if (effect.failedCount == 0) {
                         context.getString(R.string.theme_manage_migrate_success, effect.migratedCount)
@@ -98,4 +81,5 @@ fun ThemeManageRouteScreen(
         onIntent = viewModel::onIntent,
         onBackClick = onBackClick,
     )
+    LocalFilePickerHost(filePicker)
 }

@@ -17,6 +17,9 @@ import io.legado.app.domain.gateway.ThemeSettingsGateway
 import io.legado.app.domain.model.settings.ThemeSettings
 import io.legado.app.domain.model.settings.isEyeProtectionConfigured
 import io.legado.app.model.ReadSessionState
+import io.legado.app.utils.openOutputStreamCompat
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.displayNameCompat
 import io.legado.app.utils.hexString
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.share
@@ -183,7 +186,7 @@ class ReadStyleDelegate(
             } else {
                 readStyleGateway.exportStyles(indices)
             }
-            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            uri.openOutputStreamCompat(context)?.use { it.write(bytes) }
                 ?: throw FileNotFoundException(uri.toString())
             context.getString(R.string.export_success)
         }
@@ -272,7 +275,7 @@ class ReadStyleDelegate(
 
     fun importConfig(uri: Uri) {
         withStyleFileOperation("导入阅读样式失败") {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val bytes = uri.openInputStreamCompat(context)?.use { it.readBytes() }
                 ?: throw FileNotFoundException(uri.toString())
             readStyleGateway.importCurrentStyle(bytes)
             // 旧 View 导入配置 = [1, 2, 5]。
@@ -293,7 +296,7 @@ class ReadStyleDelegate(
      */
     fun importStylesAsNew(uri: Uri) {
         withStyleFileOperation("导入阅读样式失败") {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val bytes = uri.openInputStreamCompat(context)?.use { it.readBytes() }
                 ?: throw FileNotFoundException(uri.toString())
             val newIndex = readStyleGateway.importStylesAsNew(bytes)
             if (newIndex != null) {
@@ -310,7 +313,7 @@ class ReadStyleDelegate(
     fun exportConfig(uri: Uri) {
         withStyleFileOperation("导出阅读样式失败") {
             val bytes = readStyleGateway.exportCurrentStyle()
-            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            uri.openOutputStreamCompat(context)?.use { it.write(bytes) }
                 ?: throw FileNotFoundException(uri.toString())
             context.getString(R.string.export_success)
         }
@@ -318,7 +321,7 @@ class ReadStyleDelegate(
 
     private fun saveBackgroundImage(uri: Uri): String {
         val name = queryDisplayName(uri)
-        return context.contentResolver.openInputStream(uri)?.use {
+        return uri.openInputStreamCompat(context)?.use {
             readStyleGateway.saveBackgroundImage(it, name)
         } ?: throw FileNotFoundException(uri.toString())
     }
@@ -344,22 +347,7 @@ class ReadStyleDelegate(
         }
     }
 
-    private fun queryDisplayName(uri: Uri): String? {
-        return context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index) else null
-            } else {
-                null
-            }
-        }
-    }
+    private fun queryDisplayName(uri: Uri): String? = uri.displayNameCompat(context)
 
     // --- 取色 ---
 

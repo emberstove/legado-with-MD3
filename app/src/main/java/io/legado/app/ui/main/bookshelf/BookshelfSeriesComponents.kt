@@ -59,6 +59,8 @@ import io.legado.app.ui.widget.components.icon.AppIcons
 import io.legado.app.ui.widget.components.menu.AppAction
 import io.legado.app.ui.widget.components.menu.AppActionGroup
 import io.legado.app.ui.widget.components.menu.AppActionMenu
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.mimeTypeCompat
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.externalFiles
@@ -661,9 +663,8 @@ internal fun BookshelfSeriesNameDialog(
 internal suspend fun saveSeriesCover(context: Context, uri: Uri): String? =
     withContext(Dispatchers.IO) {
         runCatching {
-            val resolver = context.contentResolver
-            val extension = groupCoverFileExtension(resolver.getType(uri))
-            val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+            val extension = groupCoverFileExtension(uri.mimeTypeCompat(context))
+            val bytes = uri.openInputStreamCompat(context)?.use { it.readBytes() }
                 ?: return@runCatching null
             val fileName = MD5Utils.md5Encode(bytes.inputStream()) + ".$extension"
             val file = FileUtils.createFileIfNotExist(context.externalFiles, "covers", fileName)

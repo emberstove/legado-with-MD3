@@ -114,16 +114,25 @@ fun importFontFiles(context: Context, uris: List<Uri>): Int {
     var imported = 0
     uris.forEach { uri ->
         val name = runCatching {
-            DocumentFile.fromSingleUri(context, uri)?.name ?: uri.lastPathSegment.orEmpty()
+            if (uri.isContentScheme()) {
+                DocumentFile.fromSingleUri(context, uri)?.name ?: uri.lastPathSegment.orEmpty()
+            } else {
+                uri.path?.let { File(it).name }.orEmpty()
+            }
         }.getOrDefault("")
         if (!isFontFileName(name)) {
             AppLog.put("忽略非字体文件: $uri")
             return@forEach
         }
         runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            val input = if (uri.isContentScheme()) {
+                context.contentResolver.openInputStream(uri)
+            } else {
+                uri.path?.let { File(it).takeIf(File::exists)?.inputStream() }
+            }
+            input?.use { stream ->
                 // 只取文件名，避免 uri 里带出目录分隔符
-                File(dir, File(name).name).outputStream().use(input::copyTo)
+                File(dir, File(name).name).outputStream().use(stream::copyTo)
             } ?: error("打开输入流失败")
         }.onSuccess {
             imported++

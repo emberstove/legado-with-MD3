@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.collection.LruCache
 import io.legado.app.feature.reader.core.cast.CastCapsuleStyle
 import io.legado.app.help.config.ReadStyleResolver
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.GSON
 import splitties.init.appCtx
 import java.io.File
@@ -95,7 +96,7 @@ object CastCapsuleStyleStore {
     fun saveImage(context: Context, source: Uri): String {
         val dir = File(context.filesDir, IMAGE_DIR).apply { mkdirs() }
         val file = File(dir, "capsule_${System.currentTimeMillis()}.img")
-        context.contentResolver.openInputStream(source).use { input ->
+        source.openInputStreamCompat(context).use { input ->
             requireNotNull(input) { "打不开这张图片" }
             file.outputStream().use { input.copyTo(it) }
         }

@@ -1,6 +1,6 @@
 package io.legado.app.ui.book.info.edit
 
-import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +51,8 @@ import io.legado.app.R
 import io.legado.app.ui.book.info.ChangeCoverSheet
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.fadingEdge
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
@@ -69,7 +71,6 @@ import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
-import io.legado.app.utils.SelectImageContract
 import io.legado.app.utils.launch
 import kotlinx.collections.immutable.toImmutableList
 import sh.calvin.reorderable.ReorderableItem
@@ -154,9 +155,11 @@ fun BookInfoEditContent(
         },
     )
 
-    val selectCover = rememberLauncherForActivityResult(SelectImageContract()) {
-        it.uri?.let { uri ->
-            viewModel.coverChangeTo(context, uri)
+    val filePicker = rememberLocalFilePicker()
+    LocalFilePickerHost(filePicker)
+    val selectCover = {
+        filePicker.pickFile(extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")) { file ->
+            viewModel.coverChangeTo(context, Uri.fromFile(file))
         }
     }
 
@@ -193,7 +196,7 @@ fun BookInfoEditContent(
                         contentDescription = stringResource(R.string.refresh_cover)
                     )
                     MediumOutlinedButton(
-                        onClick = { selectCover.launch() },
+                        onClick = { selectCover() },
                         icon = Icons.Default.FolderOpen,
                         contentDescription = stringResource(R.string.select_folder)
                     )

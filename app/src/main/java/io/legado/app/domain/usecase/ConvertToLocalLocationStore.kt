@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.utils.ACache
+import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.takePersistablePermissionSafely
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import splitties.init.appCtx
@@ -25,20 +27,25 @@ object ConvertToLocalLocationStore {
     private val _dirUri = MutableStateFlow(load())
     val dirUri: StateFlow<String?> get() = _dirUri
 
+    private fun isSupportedDir(value: String?): Boolean =
+        value != null && (value.startsWith("content://") || value.startsWith("file://"))
+
     private fun load(): String? {
         val stored = runCatching { prefs.getString(KEY_DIR_URI, null) }.getOrNull()
-            ?.takeIf { it.startsWith("content://") }
+            ?.takeIf(::isSupportedDir)
         if (stored != null) return stored
         // 从旧版 ACache(cacheDir) 一次性迁移，避免清缓存后丢失已选位置
         val legacy = runCatching {
-            ACache.get().getAsString(LEGACY_CACHE_KEY)?.takeIf { it.startsWith("content://") }
+            ACache.get().getAsString(LEGACY_CACHE_KEY)?.takeIf(::isSupportedDir)
         }.getOrNull()
         return legacy?.also { save(it.toUri()) }
     }
 
     fun save(uri: Uri) {
         val value = uri.toString()
-        uri.takePersistablePermissionSafely(appCtx)
+        if (uri.isContentScheme()) {
+            uri.takePersistablePermissionSafely(appCtx)
+        }
         prefs.edit().putString(KEY_DIR_URI, value).apply()
         _dirUri.value = value
     }
@@ -51,7 +58,7 @@ object ConvertToLocalLocationStore {
 
     /** 从备份 config.xml 恢复地址；不尝试取授权（备份不携带 SAF 权限），由界面提示重选。 */
     fun restoreFromBackup(value: String?) {
-        val uri = value?.takeIf { it.startsWith("content://") }
+        val uri = value?.takeIf(::isSupportedDir)
         prefs.edit().apply {
             if (uri == null) remove(KEY_DIR_URI) else putString(KEY_DIR_URI, uri)
         }.apply()
@@ -61,16 +68,27 @@ object ConvertToLocalLocationStore {
 
     fun displayName(uriString: String?): String? {
         if (uriString.isNullOrBlank()) return null
+        val uri = uriString.toUri()
+        if (!uri.isContentScheme()) {
+            return uri.path?.let { File(it).name }?.takeIf { it.isNotBlank() }
+                ?: uriString
+        }
         return runCatching {
-            DocumentFile.fromTreeUri(appCtx, uriString.toUri())?.name
+            DocumentFile.fromTreeUri(appCtx, uri)?.name
         }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: uriString.toUri().lastPathSegment?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
     }
 
-    /** 已保存的目录是否仍有持久授权且可写；失效时提示用户重新选择。 */
+    /** 已保存的目录是否仍可写；content 目录还要有持久授权，失效时提示用户重新选择。 */
     fun isUsable(uriString: String?): Boolean {
         if (uriString.isNullOrBlank()) return false
         val uri = runCatching { uriString.toUri() }.getOrNull() ?: return false
+        if (!uri.isContentScheme()) {
+            return runCatching {
+                val dir = File(uri.path ?: return false)
+                dir.isDirectory && dir.canWrite()
+            }.getOrDefault(false)
+        }
         val hasGrant = runCatching {
             appCtx.contentResolver.persistedUriPermissions.any { it.uri == uri }
         }.getOrDefault(false)

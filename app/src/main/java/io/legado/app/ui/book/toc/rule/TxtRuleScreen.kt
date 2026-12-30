@@ -2,8 +2,6 @@ package io.legado.app.ui.book.toc.rule
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +57,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import android.net.Uri
+import java.io.File
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -179,24 +183,16 @@ fun TxtRuleScreen(
         }
     }
 
-    val importDoc = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri ->
-            uri?.let {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val text = stream.reader().readText()
-                    onIntent(TxtTocRuleIntent.ImportSource(text))
-                }
+    val filePicker = rememberLocalFilePicker()
+    val importLocal = {
+        filePicker.pickFile(extensions = listOf("json", "txt")) { file ->
+            runCatching { file.readText() }.onSuccess { text ->
+                onIntent(TxtTocRuleIntent.ImportSource(text))
             }
         }
-    )
+    }
 
-    val exportDoc = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-        onResult = { uri ->
-            uri?.let { onIntent(TxtTocRuleIntent.ExportSelection(it)) }
-        }
-    )
+    val folderPicker = rememberLocalFolderPicker()
 
     SourceInputDialog(
         show = showUrlInput,
@@ -212,9 +208,15 @@ fun TxtRuleScreen(
         show = showExportSheet,
         onDismissRequest = { showExportSheet = false },
         title = stringResource(R.string.export),
-        onSelectSysDir = {
+        onSelectLocalDir = {
             showExportSheet = false
-            exportDoc.launch("exportDictRule.json")
+            folderPicker.launch { dir ->
+                onIntent(
+                    TxtTocRuleIntent.ExportSelection(
+                        Uri.fromFile(File(dir, "exportDictRule.json"))
+                    )
+                )
+            }
         },
         onUpload = {
             showExportSheet = false
@@ -224,12 +226,15 @@ fun TxtRuleScreen(
     )
 
 
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
+
     FilePickerSheet(
         show = showImportSheet,
         onDismissRequest = { showImportSheet = false },
         title = stringResource(R.string.import_txt_toc_rule),
-        onSelectSysFile = { types ->
-            importDoc.launch(types)
+        onSelectFile = {
+            importLocal()
             showImportSheet = false
         },
         onManualInput = {

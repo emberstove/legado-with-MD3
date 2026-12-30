@@ -1,8 +1,6 @@
 package io.legado.app.ui.book.readaloud.casting
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +55,8 @@ import io.legado.app.ui.book.knowledge.CharacterAvatarSourceSheet
 import io.legado.app.ui.book.knowledge.saveCharacterAvatar
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.CastImeScope
 import io.legado.app.ui.widget.components.card.GlassCard
@@ -176,11 +176,8 @@ private fun VoiceCastingList(
     val avatarScope = rememberCoroutineScope()
     val bubbleScope = rememberCoroutineScope()
     val avatarContext = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        pendingAvatarUri = uri?.toString()
-    }
+    val filePicker = rememberLocalFilePicker()
+    LocalFilePickerHost(filePicker)
     fun commitAvatar(avatarUri: String) {
         val targetId = avatarTargetId ?: return
         avatarTargetId = null
@@ -393,7 +390,9 @@ private fun VoiceCastingList(
             },
             onPickLocal = {
                 showAvatarSource = false
-                imagePicker.launch(arrayOf("image/*"))
+                filePicker.pickFile(extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")) { file ->
+                    pendingAvatarUri = Uri.fromFile(file).toString()
+                }
             },
             onUrl = { url -> commitAvatar(url) },
         )

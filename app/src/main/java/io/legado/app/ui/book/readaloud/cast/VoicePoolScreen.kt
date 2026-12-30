@@ -2,8 +2,6 @@ package io.legado.app.ui.book.readaloud.cast
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +39,8 @@ import io.legado.app.R
 import io.legado.app.help.readaloud.cast.VoiceAudition
 import io.legado.app.help.readaloud.cast.VoicePoolTransfer
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppFloatingActionButton
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
@@ -55,6 +55,7 @@ import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import io.legado.app.ui.theme.isMiuixHyperOs4Enabled
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -116,45 +117,43 @@ fun VoicePoolScreen(
 
     // 导入/导出弹窗只是入口，选完文件就把内容交回 VM，页面自己不留状态
     var showIoSheet by remember { mutableStateOf(false) }
-    val ttsServerPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { readDocument(context, it) { onIntent(MultiRoleRuleIntent.TtsServerFileRead(it)) } }
-    }
-    val poolsPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { readDocument(context, it) { onIntent(MultiRoleRuleIntent.ImportPoolsText(it)) } }
-    }
-    // multitts 给的是 zip（里面才是 voice_pool.yaml），所以不走 readDocument 的整份按文本读
-    val multiTtsPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        runCatching {
-            uri?.let { file ->
-                context.contentResolver.openInputStream(file)
-                    ?.use { VoicePoolTransfer.readMultiTtsYaml(it) }
-            }
-        }.getOrNull()?.let { onIntent(MultiRoleRuleIntent.MultiTtsFileRead(it)) }
-    }
-    val poolsExporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let { onIntent(MultiRoleRuleIntent.ExportPoolsTo(it)) }
-    }
+    val filePicker = rememberLocalFilePicker()
     LaunchedEffect(effects) {
         effects.collectLatest { effect ->
             when (effect) {
                 is MultiRoleRuleEffect.ShowToast -> context.toastOnUi(effect.message)
-                MultiRoleRuleEffect.OpenTtsServerPicker -> ttsServerPicker.launch(arrayOf("application/json", "*/*"))
-                MultiRoleRuleEffect.OpenMultiTtsPicker -> multiTtsPicker.launch(
-                    arrayOf("application/zip", "application/octet-stream", "text/plain", "*/*")
-                )
-                MultiRoleRuleEffect.OpenPoolsPicker -> poolsPicker.launch(arrayOf("application/json", "*/*"))
-                is MultiRoleRuleEffect.SavePoolsTo -> poolsExporter.launch(effect.fileName)
+                MultiRoleRuleEffect.OpenTtsServerPicker -> filePicker.pickFile(
+                    extensions = listOf("json", "txt"),
+                ) { file ->
+                    readDocument(context, Uri.fromFile(file)) {
+                        onIntent(MultiRoleRuleIntent.TtsServerFileRead(it))
+                    }
+                }
+                MultiRoleRuleEffect.OpenMultiTtsPicker -> filePicker.pickFile(
+                    extensions = listOf("zip"),
+                ) { file ->
+                    runCatching {
+                        file.inputStream().use { VoicePoolTransfer.readMultiTtsYaml(it) }
+                    }.getOrNull()?.let {
+                        onIntent(MultiRoleRuleIntent.MultiTtsFileRead(it))
+                    }
+                }
+                MultiRoleRuleEffect.OpenPoolsPicker -> filePicker.pickFile(
+                    extensions = listOf("json", "txt"),
+                ) { file ->
+                    readDocument(context, Uri.fromFile(file)) {
+                        onIntent(MultiRoleRuleIntent.ImportPoolsText(it))
+                    }
+                }
+                is MultiRoleRuleEffect.SavePoolsTo -> filePicker.saveFile(
+                    suggestedName = effect.fileName,
+                ) { file ->
+                    onIntent(MultiRoleRuleIntent.ExportPoolsTo(Uri.fromFile(file)))
+                }
             }
         }
     }
+    LocalFilePickerHost(filePicker)
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -460,6 +459,6 @@ private fun TtsServerImportDialog(
 /** 系统选择器回来的文件只有读成文本才能进 VM（VM 不碰 ContentResolver 以外的平台细节）。 */
 private fun readDocument(context: Context, uri: Uri, onText: (String) -> Unit) {
     runCatching {
-        context.contentResolver.openInputStream(uri)?.use { it.reader().readText() }
+        uri.openInputStreamCompat(context)?.use { it.reader().readText() }
     }.getOrNull()?.let(onText)
 }

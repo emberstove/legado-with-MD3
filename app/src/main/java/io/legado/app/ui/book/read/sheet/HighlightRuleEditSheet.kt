@@ -6,8 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -99,6 +97,10 @@ import io.legado.app.ui.book.read.ReadSheetConfigUiState
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.FontFolderState
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.widget.components.FontSelectSheet
 import io.legado.app.ui.widget.components.SectionTitle
 import io.legado.app.ui.widget.components.card.NormalCard
@@ -242,42 +244,27 @@ fun HighlightRuleEditSheet(
     // Validation
     var patternError by remember(show, rule) { mutableStateOf<String?>(null) }
 
-    // File picker for background images (uses OpenDocument to avoid MediaStore transcoding)
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
+    // 应用内选择背景图片后复制到应用私有目录
+    val filePicker = rememberLocalFilePicker()
+    val pickBackgroundImage = {
+        filePicker.pickFile(extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")) { picked ->
             coroutineScope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
                         val dir = File(appCtx.filesDir, "bg_images")
                         if (!dir.exists()) dir.mkdirs()
-                        val displayName = context.contentResolver.query(
-                            uri,
-                            arrayOf(OpenableColumns.DISPLAY_NAME),
-                            null,
-                            null,
-                            null,
-                        )?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                                    .takeIf { it >= 0 }
-                                    ?.let(cursor::getString)
-                            } else {
-                                null
-                            }
-                        }
+                        val displayName = picked.name
                         val suffix = when {
-                            displayName?.endsWith(".9.png", ignoreCase = true) == true -> ".9.png"
-                            displayName?.substringAfterLast('.', "").isNullOrBlank() -> ".img"
+                            displayName.endsWith(".9.png", ignoreCase = true) -> ".9.png"
+                            displayName.substringAfterLast('.', "").isBlank() -> ".img"
                             else -> ".${displayName.substringAfterLast('.')}"
                         }
                         val target = File(dir, "bg_${System.currentTimeMillis()}$suffix")
-                        context.contentResolver.openInputStream(uri)?.use { input ->
+                        picked.inputStream().use { input ->
                             target.outputStream().use { output ->
                                 input.copyTo(output)
                             }
-                        } ?: throw java.io.FileNotFoundException("Open input stream failed")
+                        }
                         target.absolutePath
                     }
                 }.onSuccess { path ->
@@ -593,7 +580,7 @@ fun HighlightRuleEditSheet(
                         title = stringResource(R.string.highlight_bg_image),
                         description = bgImage.ifBlank { null }?.let { File(it).name },
                         onClick = {
-                            imagePicker.launch(arrayOf("image/*"))
+                            pickBackgroundImage()
                         },
                     )
                 }
@@ -965,18 +952,7 @@ fun HighlightRuleEditSheet(
         }
     }
     val systemTypefaces = stringArrayResource(R.array.system_typefaces)
-    val fontFolderLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            context.contentResolver.takePersistableUriPermission(
-                it, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-            fontSelectScope.launch {
-                readSettingsRepository.setFontFolder(it.toString())
-            }
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
     FontSelectSheet(
         show = showFontSelect,
         title = stringResource(R.string.select_font),
@@ -985,9 +961,17 @@ fun HighlightRuleEditSheet(
         onDismissRequest = { showFontSelect = false },
         onSelectFont = { fontPath = it.uri.toString(); showFontSelect = false },
         onSelectSystemTypeface = { fontPath = ""; showFontSelect = false },
-        onOpenFolderPicker = { fontFolderLauncher.launch(null) },
+        onOpenFolderPicker = {
+            folderPicker.launch(fontSelectPreferences?.fontFolder) { dir ->
+                fontSelectScope.launch {
+                    readSettingsRepository.setFontFolder(Uri.fromFile(dir).toString())
+                }
+            }
+        },
         systemTypefaces = systemTypefaces,
     )
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
 }
 
 /** 预览卡：正文卡与悬浮卡共用同一份内容，浮起来的那张多一行标题和阴影。 */

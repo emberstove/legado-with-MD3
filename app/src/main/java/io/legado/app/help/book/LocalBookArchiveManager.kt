@@ -11,6 +11,8 @@ import androidx.documentfile.provider.DocumentFile
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.domain.gateway.ImportBookSettingsGateway
+import io.legado.app.utils.openOutputStreamCompat
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.FileDoc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,13 +61,26 @@ object LocalBookArchiveManager {
     private fun rootDocument(): DocumentFile? {
         val uri = rootUri() ?: return null
         return runCatching {
-            DocumentFile.fromTreeUri(appCtx, uri)?.takeIf { it.exists() && it.canRead() && it.canWrite() }
+            if (uri.scheme == "content") {
+                DocumentFile.fromTreeUri(appCtx, uri)?.takeIf { it.exists() && it.canRead() && it.canWrite() }
+            } else {
+                val dir = File(uri.path ?: return null)
+                if (!dir.isDirectory || !dir.canRead() || !dir.canWrite()) return null
+                DocumentFile.fromFile(dir)
+            }
         }.getOrNull()
     }
 
     /** 判断某个 URI 是否已位于归档空间内（含归档根目录及其下任何子目录）。 */
     private fun isUnderArchive(uri: Uri): Boolean {
         val root = rootUri() ?: return false
+        if (root.scheme != "content" || uri.scheme != "content") {
+            return runCatching {
+                val rootDir = File(root.path ?: return false).canonicalFile
+                val target = File(uri.path ?: return false).canonicalFile
+                target == rootDir || target.path.startsWith(rootDir.path + File.separator)
+            }.getOrDefault(false)
+        }
         if (root.authority != uri.authority) return false
         val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(root) }.getOrNull() ?: return false
         val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return false
@@ -119,8 +134,8 @@ object LocalBookArchiveManager {
 
     /** 流式逐块比对两个 URI 的内容；任一打不开或读取异常时保守返回 false，走复制路径。 */
     private fun sameContent(source: Uri, existing: Uri, expectedSize: Long?): Boolean {
-        val left = runCatching { appCtx.contentResolver.openInputStream(source) }.getOrNull() ?: return false
-        val right = runCatching { appCtx.contentResolver.openInputStream(existing) }.getOrNull()
+        val left = runCatching { source.openInputStreamCompat(appCtx) }.getOrNull() ?: return false
+        val right = runCatching { existing.openInputStreamCompat(appCtx) }.getOrNull()
         if (right == null) {
             runCatching { left.close() }
             return false
@@ -167,7 +182,11 @@ object LocalBookArchiveManager {
     fun postImportDeleteSourceAsync(source: Uri, archivedUri: Uri) {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val copiedSize = runCatching {
-                DocumentFile.fromSingleUri(appCtx, archivedUri)?.length()
+                if (archivedUri.scheme == "file") {
+                    File(archivedUri.path.orEmpty()).length()
+                } else {
+                    DocumentFile.fromSingleUri(appCtx, archivedUri)?.length()
+                }
             }.getOrNull()?.takeIf { it > 0L }
             // 用归档副本的实际字节数校验源文件，避免误删同名但内容不同的文件
             val outcome = deleteSourceDetailed(source, copiedSize)
@@ -203,7 +222,7 @@ object LocalBookArchiveManager {
                     File(source.path.orEmpty()).inputStream()
                 }
                 inputStream?.use { input ->
-                    appCtx.contentResolver.openOutputStream(dest.uri)?.use { output ->
+                    dest.uri.openOutputStreamCompat(appCtx)?.use { output ->
                         input.copyTo(output)
                     }
                 } ?: error("Cannot open archive stream: $name")
@@ -232,9 +251,7 @@ object LocalBookArchiveManager {
         val dir = rootDocument() ?: return false
         val existing = dir.findFile(fileName) ?: return false
         return runCatching {
-            val docId = runCatching { DocumentsContract.getDocumentId(existing.uri) }.getOrNull()
-            val underArchive = docId != null && isUnderArchive(existing.uri)
-            if (!underArchive) return@runCatching false
+            if (!isUnderArchive(existing.uri)) return@runCatching false
             existing.delete()
         }.onFailure {
             AppLog.put("LocalBookArchive clear stale duplicate failed: $fileName\n${it.localizedMessage}", it)

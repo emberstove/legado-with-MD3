@@ -9,6 +9,7 @@ import io.legado.app.utils.externalFiles
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getFile
 import io.legado.app.utils.normalizeFileName
+import io.legado.app.utils.openInputStreamCompat
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -291,7 +292,7 @@ object BubblePackageManager {
     /** 从 content:// / file:// 直接导入：先拷到临时文件再走 [importZip]。 */
     suspend fun importZipUri(uri: Uri): Entry = withContext(IO) {
         val target = importCacheDir.getFile("import_${UUID.randomUUID()}.zip")
-        val input = appCtx.contentResolver.openInputStream(uri)
+        val input = uri.openInputStreamCompat(appCtx)
             ?: error("无法读取所选文件")
         input.use { source ->
             FileOutputStream(target).use { source.copyTo(it) }

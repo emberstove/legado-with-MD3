@@ -1,12 +1,19 @@
 package io.legado.app.ui.widget.components.filePicker
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +103,60 @@ fun ensureAllFilesAccess(
         .onGranted { onGranted() }
         .onDenied { onDenied() }
         .request()
+}
+
+/**
+ * 应用内文件夹选择器的状态持有者：Compose 页面统一用
+ * `rememberLocalFolderPicker()` + `LocalFolderPickerHost(state)` 接入，
+ * 自动处理“所有文件访问权限”的申请与拒绝提示，调用方不再需要注册系统 OpenDocumentTree。
+ */
+@Stable
+class LocalFolderPickerState internal constructor(private val context: Context) {
+    var visible by mutableStateOf(false)
+        private set
+    var startPath by mutableStateOf<String?>(null)
+        private set
+    private var onPicked: ((File) -> Unit)? = null
+
+    fun launch(startPath: String? = null, onPicked: (File) -> Unit) {
+        ensureAllFilesAccess(
+            context = context,
+            rationaleRes = R.string.local_folder_picker_rationale,
+            onGranted = {
+                this.startPath = startPath
+                this.onPicked = onPicked
+                visible = true
+            },
+            onDenied = { context.toastAllFilesAccessDenied() },
+        )
+    }
+
+    internal fun dismiss() {
+        visible = false
+    }
+
+    internal fun onFolderSelected(dir: File) {
+        visible = false
+        onPicked?.invoke(dir)
+        onPicked = null
+    }
+}
+
+@Composable
+fun rememberLocalFolderPicker(): LocalFolderPickerState {
+    val context = LocalContext.current
+    return remember(context) { LocalFolderPickerState(context) }
+}
+
+/** 放在页面根部的选择器弹层，与 [rememberLocalFolderPicker] 配套使用。 */
+@Composable
+fun LocalFolderPickerHost(state: LocalFolderPickerState) {
+    LocalFolderPickerSheet(
+        show = state.visible,
+        onDismissRequest = state::dismiss,
+        startPath = state.startPath,
+        onFolderSelected = state::onFolderSelected,
+    )
 }
 
 /**
@@ -236,7 +298,7 @@ fun LocalFolderPickerSheet(
 }
 
 @Composable
-private fun BreadcrumbItem(
+internal fun BreadcrumbItem(
     text: String,
     isLast: Boolean,
     onClick: () -> Unit,
@@ -305,7 +367,7 @@ private fun FolderEntryRow(
     }
 }
 
-private fun resolveStartDir(context: Context, startPath: String?, root: File): File {
+internal fun resolveStartDir(context: Context, startPath: String?, root: File): File {
     val raw = startPath?.trim().orEmpty()
     if (raw.isEmpty()) return root
     val candidate = runCatching {
@@ -348,35 +410,110 @@ private fun listFolderEntries(dir: File): List<File> {
     return dirs + files
 }
 
-/**
- * 系统文件夹选择器的起始位置：优先用已保存的 content tree URI；否则指向内部存储根目录。
- * 不传初始位置时 DocumentsUI 会停在上次记住的位置（可能正是 Android/data 下的空目录），
- * 导致看起来“系统选择器什么都打不开”。
- */
-fun systemFolderPickerInitialUri(saved: String?): Uri? {
-    val parsed = saved?.let { runCatching { Uri.parse(it) }.getOrNull() }
-    if (parsed != null && parsed.scheme == "content") return parsed
-    val root = Environment.getExternalStorageDirectory().absolutePath
-    val path = when {
-        parsed != null && parsed.scheme == "file" -> parsed.path
-        saved != null && saved.startsWith("/") -> saved
-        else -> null
-    }
-    val docId = if (path != null && path.startsWith(root)) {
-        val relative = path.removePrefix(root).trim('/')
-        if (relative.isEmpty()) "primary:" else "primary:$relative"
-    } else {
-        "primary:"
-    }
-    return runCatching {
-        DocumentsContract.buildDocumentUri(
-            "com.android.externalstorage.documents",
-            docId
-        )
-    }.getOrNull()
-}
-
 /** 权限被拒时给出可操作提示，避免用户停留在空的文件夹选择器里。 */
 fun Context.toastAllFilesAccessDenied() {
     toastOnUi(R.string.local_folder_picker_permission_denied)
+}
+
+/**
+ * 非 Compose 页面（如传统弹窗）使用的应用内文件夹选择器：
+ * 与 [LocalFolderPickerSheet] 一样按真实路径浏览外部存储并申请“所有文件访问权限”。
+ */
+fun showLocalFolderPickerDialog(
+    context: Context,
+    startPath: String?,
+    onPicked: (File) -> Unit,
+) {
+    ensureAllFilesAccess(
+        context = context,
+        rationaleRes = R.string.local_folder_picker_rationale,
+        onGranted = { LocalFolderPickerDialog(context, startPath, onPicked).show() },
+        onDenied = { context.toastAllFilesAccessDenied() },
+    )
+}
+
+private class LocalFolderPickerDialog(
+    private val context: Context,
+    startPath: String?,
+    private val onPicked: (File) -> Unit,
+) {
+    private val root = Environment.getExternalStorageDirectory()
+    private var currentDir: File = resolveStartDir(context, startPath, root)
+    private var entries: List<File> = emptyList()
+    private val listView = ListView(context)
+    private val pathView = TextView(context).apply { textSize = 13f }
+    private lateinit var dialog: AlertDialog
+
+    private val adapter = object : BaseAdapter() {
+        override fun getCount(): Int = entries.size
+        override fun getItem(position: Int): Any = entries[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val view = (convertView as? TextView) ?: TextView(context).apply {
+                setPadding(32, 28, 32, 28)
+                textSize = 16f
+            }
+            val entry = entries[position]
+            view.text = if (entry.isDirectory) "${entry.name}/" else entry.name
+            return view
+        }
+    }
+
+    fun show() {
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 24, 40, 0)
+        }
+        container.addView(pathView)
+        container.addView(
+            listView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ),
+        )
+        listView.adapter = adapter
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val entry = entries.getOrNull(position) ?: return@setOnItemClickListener
+            if (entry.isDirectory) {
+                currentDir = entry
+                refresh()
+            }
+        }
+        dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.local_folder_picker_title)
+            .setView(container)
+            .setNeutralButton(R.string.parent_folder, null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.select_current_folder, null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if (currentDir.absolutePath != root.absolutePath) {
+                currentDir = currentDir.parentFile ?: root
+                refresh()
+            }
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            onPicked(currentDir)
+            dialog.dismiss()
+        }
+        refresh()
+    }
+
+    private fun refresh() {
+        val relative = currentDir.relativeTo(root).path
+            .split(File.separatorChar)
+            .filter { it.isNotBlank() }
+        pathView.text = buildString {
+            append(context.getString(R.string.internal_storage))
+            relative.forEach { append(" / ").append(it) }
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled =
+            currentDir.absolutePath != root.absolutePath
+        entries = listFolderEntries(currentDir)
+        adapter.notifyDataSetChanged()
+        listView.setSelection(0)
+    }
 }

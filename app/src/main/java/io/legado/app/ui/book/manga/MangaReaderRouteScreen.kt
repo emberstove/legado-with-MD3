@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.manga
 
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.ViewTreeObserver
@@ -82,14 +84,7 @@ fun MangaReaderRouteScreen(
     val platformCapabilities = remember(activity) { AndroidPlatformCapabilities(activity) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val bookDirectoryPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) {
-            uri.takePersistablePermissionSafely(activity, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            viewModel.onIntent(MangaReaderIntent.Retry)
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
     val translationViewModel: MangaTranslationViewModel = koinViewModel(key = "manga-translation:$openRequestId")
     val translation by translationViewModel.uiState.collectAsStateWithLifecycle()
     var translationActive by remember(lifecycleOwner) { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
@@ -322,7 +317,9 @@ fun MangaReaderRouteScreen(
     MangaReaderScreen(
         state = translatedState,
         onIntent = viewModel::onIntent,
-        onReselectBookDirectory = { bookDirectoryPicker.launch(null) },
+        onReselectBookDirectory = {
+            folderPicker.launch { viewModel.onIntent(MangaReaderIntent.Retry) }
+        },
         onOpenTranslation = openTranslation,
         onTranslatePage = if (!translation.loaded || translation.busy) null else { key, force ->
             (state.pages.firstOrNull { it.key == key } as? MangaReaderItemUi.Page)?.let { page ->
@@ -395,6 +392,7 @@ fun MangaReaderRouteScreen(
             },
         )
     }
+    LocalFolderPickerHost(folderPicker)
 }
 
 internal fun resolveMangaReaderSystemBarsVisible(

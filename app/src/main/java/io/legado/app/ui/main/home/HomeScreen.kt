@@ -1,7 +1,6 @@
 package io.legado.app.ui.main.home
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -111,6 +110,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.Image
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.R
 import io.legado.app.core.ui.bookshelf.BookshelfHeader
 import io.legado.app.core.ui.bookshelf.BookshelfHeaderBook
@@ -283,35 +286,8 @@ fun HomeRouteScreen(
     var pendingBackupDestination by remember {
         mutableStateOf<HomeBackupDestination?>(null)
     }
-    val backupDirectoryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        val destination = pendingBackupDestination
-        pendingBackupDestination = null
-        if (uri != null && destination != null) {
-            uri.takePersistablePermissionSafely(context)
-            val path = if (uri.isContentScheme()) {
-                uri.toString()
-            } else {
-                uri.path.orEmpty()
-            }
-            if (path.isNotEmpty()) {
-                viewModel.onIntent(
-                    HomeIntent.BackupDirectorySelected(
-                        destination = destination,
-                        path = path,
-                    )
-                )
-            }
-        }
-    }
-    val restoreFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        uri?.let {
-            viewModel.onIntent(HomeIntent.RestoreLocalFileSelected(it.toString()))
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
@@ -320,7 +296,18 @@ fun HomeRouteScreen(
                 HomeEffect.OpenBackupSettings -> onOpenBackupSettings()
                 is HomeEffect.SelectBackupDirectory -> {
                     pendingBackupDestination = effect.destination
-                    runCatching { backupDirectoryLauncher.launch(null) }
+                    folderPicker.launch { dir ->
+                        val destination = pendingBackupDestination
+                        pendingBackupDestination = null
+                        if (destination != null) {
+                            viewModel.onIntent(
+                                HomeIntent.BackupDirectorySelected(
+                                    destination = destination,
+                                    path = dir.absolutePath,
+                                )
+                            )
+                        }
+                    }
                 }
 
                 is HomeEffect.RequestBackupStoragePermission -> {
@@ -339,7 +326,11 @@ fun HomeRouteScreen(
                 }
 
                 HomeEffect.SelectRestoreFile -> {
-                    restoreFileLauncher.launch(arrayOf("application/zip"))
+                    filePicker.pickFile(extensions = listOf("zip")) { file ->
+                        viewModel.onIntent(
+                            HomeIntent.RestoreLocalFileSelected(Uri.fromFile(file).toString())
+                        )
+                    }
                 }
 
                 is HomeEffect.ShowMessage -> {
@@ -429,6 +420,8 @@ fun HomeRouteScreen(
         onCoexist = homepageViewModel::coexistWithBookshelfConflict,
         onMigrate = homepageViewModel::migrateBookshelfConflict,
     )
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
 }
 
 @OptIn(

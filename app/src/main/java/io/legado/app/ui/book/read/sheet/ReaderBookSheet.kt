@@ -3,8 +3,6 @@ package io.legado.app.ui.book.read.sheet
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -96,6 +94,8 @@ import io.legado.app.ui.book.toc.TocMarkingItemUi
 import io.legado.app.ui.book.toc.TocUiState
 import io.legado.app.ui.book.toc.TocViewModel
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppFloatingActionButtonMenu
 import io.legado.app.ui.widget.components.ChapterStatusIcons
 import io.legado.app.ui.widget.components.EmptyMessage
@@ -170,13 +170,7 @@ fun ReaderBookSheetRoute(
     viewModel.bindBook(bookUrl, book)
     val currentBook by rememberUpdatedState(book)
     val context = LocalContext.current
-    var pendingExportMarkdown by remember { mutableStateOf(false) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("*/*")
-    ) { uri: Uri? ->
-        uri?.let { viewModel.onIntent(TocIntent.ExportBookmarks(it, pendingExportMarkdown)) }
-    }
+    val filePicker = rememberLocalFilePicker()
 
     LaunchedEffect(bookUrl) {
         viewModel.onIntent(TocIntent.LoadBook(bookUrl, currentBook))
@@ -227,8 +221,11 @@ fun ReaderBookSheetRoute(
         },
         onEditLocalTocRule = onEditLocalTocRule,
         onExportBookmarks = { isMarkdown, fileName ->
-            pendingExportMarkdown = isMarkdown
-            exportLauncher.launch(fileName)
+            filePicker.saveFile(suggestedName = fileName) { file ->
+                viewModel.onIntent(
+                    TocIntent.ExportBookmarks(Uri.fromFile(file), isMarkdown)
+                )
+            }
         },
         bookSource = bookSource,
         onOpenFullBookInfo = onOpenFullBookInfo,
@@ -237,6 +234,7 @@ fun ReaderBookSheetRoute(
         sourceActions = sourceActions,
         chapterPayable = chapterPayable,
     )
+    LocalFilePickerHost(filePicker)
 }
 
 @Composable

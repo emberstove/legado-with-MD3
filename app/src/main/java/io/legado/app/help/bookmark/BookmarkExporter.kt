@@ -3,6 +3,7 @@ package io.legado.app.help.bookmark
 import android.content.Context
 import android.net.Uri
 import io.legado.app.data.entities.Bookmark
+import io.legado.app.utils.openOutputStreamCompat
 import io.legado.app.utils.GSON
 import io.legado.app.utils.writeToOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ object BookmarkExporter {
         bookName: String = "",
         author: String? = ""
     ) = withContext(Dispatchers.IO) {
-        context.contentResolver.openOutputStream(fileUri)?.use { outputStream ->
+        fileUri.openOutputStreamCompat(context)?.use { outputStream ->
             if (isMd) {
                 val content = formatToMarkdown(bookName, author, bookmarks)
                 outputStream.write(content.toByteArray())

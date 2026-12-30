@@ -506,7 +506,7 @@ fun CloudTtsScreen(
         show = showHttpTtsImportSheet,
         onDismissRequest = { showHttpTtsImportSheet = false },
         title = stringResource(R.string.import_tts),
-        onSelectSysFile = {
+        onSelectFile = {
             showHttpTtsImportSheet = false; onIntent(CloudTtsIntent.ImportHttpTtsFile)
         },
         onManualInput = { showHttpTtsImportSheet = false; showHttpTtsUrlInput = true },

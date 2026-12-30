@@ -1,8 +1,7 @@
 package io.legado.app.ui.book.readaloud.cast
 
 import android.media.MediaPlayer
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppFloatingActionButton
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
@@ -86,6 +87,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  *
  * 文本/图标一律显式取色，理由和角色声音池页一样。
  */
+private val bgmAudioExtensions = listOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma", "ape", "aiff", "amr", "mid")
+
 @Composable
 fun BgmPoolRouteScreen(
     onBackClick: () -> Unit,
@@ -139,22 +142,7 @@ fun BgmPoolScreen(
     var showFadeDialog by remember { mutableStateOf(false) }
     // 导入/导出弹窗只是入口，选完文件就把 uri 交回 VM，页面自己不留状态（与角色声音池页一致）
     var showIoSheet by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) onIntent(BgmPoolIntent.FilesPicked(uris))
-    }
-    // 音乐包是一个 zip（清单 + 音频），所以走单选，不像配乐库那样多选音频文件
-    val packagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { onIntent(BgmPoolIntent.ImportPackagePicked(it)) }
-    }
-    val packageExporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        uri?.let { onIntent(BgmPoolIntent.ExportPackageTo(it)) }
-    }
+    val filePicker = rememberLocalFilePicker()
     val player = remember {
         MediaPlayer().apply {
             setOnCompletionListener { onIntent(BgmPoolIntent.PlayFinished) }
@@ -170,11 +158,23 @@ fun BgmPoolScreen(
         effects.collectLatest { effect ->
             when (effect) {
                 is BgmPoolEffect.ShowToast -> context.toastOnUi(effect.message)
-                BgmPoolEffect.OpenFilePicker -> picker.launch(arrayOf("audio/*"))
-                BgmPoolEffect.OpenPackagePicker -> packagePicker.launch(
-                    arrayOf("application/zip", "application/octet-stream", "*/*")
-                )
-                is BgmPoolEffect.SavePackageTo -> packageExporter.launch(effect.fileName)
+                BgmPoolEffect.OpenFilePicker -> filePicker.pickFiles(
+                    extensions = bgmAudioExtensions,
+                ) { files ->
+                    if (files.isNotEmpty()) {
+                        onIntent(BgmPoolIntent.FilesPicked(files.map(Uri::fromFile)))
+                    }
+                }
+                BgmPoolEffect.OpenPackagePicker -> filePicker.pickFile(
+                    extensions = listOf("zip"),
+                ) { file ->
+                    onIntent(BgmPoolIntent.ImportPackagePicked(Uri.fromFile(file)))
+                }
+                is BgmPoolEffect.SavePackageTo -> filePicker.saveFile(
+                    suggestedName = effect.fileName,
+                ) { file ->
+                    onIntent(BgmPoolIntent.ExportPackageTo(Uri.fromFile(file)))
+                }
                 BgmPoolEffect.Stop -> runCatching {
                     if (player.isPlaying) player.stop()
                     player.reset()
@@ -195,6 +195,7 @@ fun BgmPoolScreen(
         }
     }
 
+    LocalFilePickerHost(filePicker)
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentColor = LegadoTheme.colorScheme.onSurface,

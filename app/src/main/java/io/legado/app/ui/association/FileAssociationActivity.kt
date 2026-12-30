@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,8 @@ import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.widget.components.progressIndicator.AppCircularProgressIndicator
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.RealPathUtil
@@ -68,31 +69,28 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
     /** 待导入的书籍文件，等待用户选择保存目录 */
     private var pendingImportUri: Uri? = null
 
-    private val openTreeLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
-            val bookUri = pendingImportUri
-            if (bookUri == null) {
-                finish()
-                return@registerForActivityResult
-            }
-            if (treeUri == null ||
-                RealPathUtil.getTreePath(treeUri)?.startsWith(appCtx.externalFiles.parent!!) == true
-            ) {
-                // 取消选择或选到了应用私有目录：提示说明后直接按原方式导入
-                toastStorageHelp()
-                importBook(null, bookUri)
-                return@registerForActivityResult
-            }
-            if (treeUri.isContentScheme()) {
-                treeUri.takePersistablePermissionSafely(this)
-            }
-            lifecycleScope.launch {
-                otherSettingsGateway.update {
-                    it.copy(defaultBookTreeUri = treeUri.toString())
-                }
-            }
-            importBook(treeUri, bookUri)
+    private fun onBookDirPicked(treeUri: Uri) {
+        val bookUri = pendingImportUri
+        if (bookUri == null) {
+            finish()
+            return
         }
+        if (RealPathUtil.getTreePath(treeUri)?.startsWith(appCtx.externalFiles.parent!!) == true) {
+            // 选到了应用私有目录：提示说明后直接按原方式导入
+            toastStorageHelp()
+            importBook(null, bookUri)
+            return
+        }
+        if (treeUri.isContentScheme()) {
+            treeUri.takePersistablePermissionSafely(this)
+        }
+        lifecycleScope.launch {
+            otherSettingsGateway.update {
+                it.copy(defaultBookTreeUri = treeUri.toString())
+            }
+        }
+        importBook(treeUri, bookUri)
+    }
 
     private val handler by lazy {
         buildMainHandler()
@@ -177,6 +175,7 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
         val loading by loadingFlow.collectAsStateWithLifecycle()
         val showSelectDir by showSelectDirFlow.collectAsStateWithLifecycle()
         val source by rssImportSource.collectAsStateWithLifecycle()
+        val folderPicker = rememberLocalFolderPicker()
         source?.let { RssSourceImportDialog(it, onClose = ::finish) }
         if (loading && source == null) {
             Box(
@@ -190,11 +189,14 @@ class FileAssociationActivity : BaseComposeActivity(transparent = true) {
             show = showSelectDir,
             onDismissRequest = { showSelectDirFlow.value = false },
             title = stringResource(R.string.select_book_folder),
-            onSelectSysDir = {
+            onSelectLocalDir = {
                 showSelectDirFlow.value = false
-                openTreeLauncher.launch(null)
+                folderPicker.launch(
+                    startPath = otherSettingsGateway.currentSettings.defaultBookTreeUri,
+                ) { dir -> onBookDirPicked(Uri.fromFile(dir)) }
             },
         )
+        LocalFolderPickerHost(folderPicker)
     }
 
     /** 外部应用可通过“打开方式”把气泡包 zip 传进来，安装前先让用户确认。 */

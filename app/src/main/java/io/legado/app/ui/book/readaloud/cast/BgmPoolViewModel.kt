@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.readaloud.cast
 
+import io.legado.app.utils.openInputStreamCompat
+import io.legado.app.utils.openOutputStreamCompat
 import android.app.Application
 import android.net.Uri
 import io.legado.app.R
@@ -468,7 +470,7 @@ class BgmPoolViewModel(
      */
     private fun importPackage(uri: Uri) = execute {
         val summary = runCatching {
-            context.contentResolver.openInputStream(uri)
+            uri.openInputStreamCompat(context)
                 ?.use { BgmPoolTransfer.importZip(it) }
                 ?: error("cannot open $uri")
         }.getOrElse {
@@ -491,7 +493,7 @@ class BgmPoolViewModel(
     /** 写一个音乐包：VM 开流、[BgmPoolTransfer.exportZip] 出内容，与角色声音池导出同一分工。 */
     private fun exportPackage(uri: Uri) = execute {
         val written = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
+            uri.openOutputStreamCompat(context)?.use { out ->
                 BgmPoolTransfer.exportZip(out)
             } != null
         }.getOrDefault(false)

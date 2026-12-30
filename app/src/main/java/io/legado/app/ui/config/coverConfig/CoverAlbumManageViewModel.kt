@@ -2,7 +2,8 @@ package io.legado.app.ui.config.coverConfig
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
+import io.legado.app.utils.displayNameCompat
+import io.legado.app.utils.openInputStreamCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.domain.model.CoverAlbumImageInput
@@ -124,7 +125,7 @@ class CoverAlbumManageViewModel(
                 CoverAlbumImageInput(
                     displayName = queryDisplayName(uri),
                     openStream = {
-                        context.contentResolver.openInputStream(uri)
+                        uri.openInputStreamCompat(context)
                             ?: error("无法读取图片")
                     },
                 )
@@ -140,15 +141,7 @@ class CoverAlbumManageViewModel(
     }
 
     private fun queryDisplayName(uri: Uri): String {
-        return context.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: "cover_image"
+        return uri.displayNameCompat(context) ?: "cover_image"
     }
 
     private fun launchOperation(block: suspend () -> Unit) {

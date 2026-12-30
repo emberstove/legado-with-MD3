@@ -82,7 +82,7 @@ fun BubbleConfigScreen(
     state: BubbleConfigUiState,
     onIntent: (BubbleConfigIntent) -> Unit,
     onBackClick: () -> Unit,
-    onImportZip: (Array<String>) -> Unit,
+    onImportZip: (List<String>) -> Unit,
     onExportZip: (BubblePackageManager.Entry) -> Unit,
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
@@ -208,14 +208,14 @@ fun BubbleConfigScreen(
         )
     }
 
-    // 与替换净化/目录规则一致的导入入口：系统文件 或 手填 URL
+    // 与替换净化/目录规则一致的导入入口：应用内文件 或 手填 URL
     FilePickerSheet(
         show = showImportSheet,
         onDismissRequest = { showImportSheet = false },
         title = stringResource(R.string.bubble_import),
-        onSelectSysFile = { types ->
+        onSelectFile = { extensions ->
             showImportSheet = false
-            onImportZip(types)
+            onImportZip(extensions)
         },
         onManualInput = {
             showImportSheet = false

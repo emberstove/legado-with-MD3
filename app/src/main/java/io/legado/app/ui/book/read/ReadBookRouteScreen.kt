@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read
 
+import android.net.Uri
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -11,8 +12,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -88,6 +87,11 @@ import io.legado.app.model.ReadBook
 import io.legado.app.model.SourceCallBack
 import io.legado.app.model.translation.TranslationChapterStatus
 import io.legado.app.ui.book.read.page.entities.PageDirection
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerState
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.ui.book.read.sheet.CastSheetVisuals
 import io.legado.app.ui.book.read.sheet.LocalCastSheetVisuals
 import io.legado.app.ui.book.read.sheet.ReaderBookSheetRoute
@@ -283,80 +287,12 @@ fun ReadBookRouteScreen(
 
     // ── ActivityResult Launchers ──────────────────────────────────────
 
-    val fontFolderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            it.takePersistablePermissionSafely(context)
-            viewModel.onIntent(ReadBookIntent.FontFolderSelected(it))
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
+    val filePicker = rememberLocalFilePicker()
+    LocalFolderPickerHost(folderPicker)
+    LocalFilePickerHost(filePicker)
 
-    val booksDirPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            it.takePersistablePermissionSafely(context)
-            viewModel.onIntent(ReadBookIntent.BooksDirSelected(it))
-        }
-    }
-
-    val readStyleImagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let { viewModel.onIntent(ReadBookIntent.ReadStyleImageSelected(it)) }
-    }
-
-    var pendingReadStyleImageIsNight by remember { mutableStateOf(false) }
-    val readStyleImagePickerForMode = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let {
-            viewModel.onIntent(ReadBookIntent.ReadStyleImageSelectedForMode(it, pendingReadStyleImageIsNight))
-        }
-    }
-
-    val launchReadStyleFilePicker = rememberReadStyleFilePickers(viewModel::onIntent)
-
-    var pendingMenuCustomIconId by remember { mutableStateOf<String?>(null) }
-    val menuCustomIconPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        val id = pendingMenuCustomIconId
-        pendingMenuCustomIconId = null
-        if (id != null && uri != null) {
-            viewModel.onIntent(ReadBookIntent.SaveMenuCustomIcon(id, uri))
-        }
-    }
-
-    var pendingTitleBarCustomIconId by remember { mutableStateOf<String?>(null) }
-    val titleBarCustomIconPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        val id = pendingTitleBarCustomIconId
-        pendingTitleBarCustomIconId = null
-        if (id != null && uri != null) {
-            viewModel.onIntent(ReadBookIntent.SaveTitleBarCustomIcon(id, uri))
-        }
-    }
-
-    val bookmarkBadgeImagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let { viewModel.onIntent(ReadBookIntent.BookmarkBadgeImageSelected(it)) }
-    }
-
-    val importHighlightRulePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.onIntent(ReadBookIntent.HighlightRuleImportFileSelected(it)) }
-    }
-
-    val exportHighlightRulePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let { viewModel.onIntent(ReadBookIntent.ExportHighlightRulesToFile(it)) }
-    }
+    val launchReadStyleFilePicker = rememberReadStyleFilePickers(viewModel::onIntent, filePicker)
 
     val currentOpenBookInfo by rememberUpdatedState(onOpenBookInfo)
     val currentOpenSourceEdit by rememberUpdatedState(onOpenSourceEdit)
@@ -461,17 +397,36 @@ fun ReadBookRouteScreen(
                                 onOpenTocRulePreview(effect.bookUrl, effect.tocRegex)
                             }
                             is ReadBookEffect.OpenFontFolderPicker -> {
-                                fontFolderPicker.launch(null)
+                                folderPicker.launch(readPreferences.fontFolder) { dir ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.FontFolderSelected(Uri.fromFile(dir))
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenBooksDirPicker -> {
-                                booksDirPicker.launch(null)
+                                folderPicker.launch { dir ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.BooksDirSelected(Uri.fromFile(dir))
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenReadStyleImagePicker -> {
-                                readStyleImagePicker.launch("image/*")
+                                filePicker.pickFile(extensions = readerImageExtensions) { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.ReadStyleImageSelected(Uri.fromFile(file))
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenReadStyleImagePickerForMode -> {
-                                pendingReadStyleImageIsNight = effect.isNight
-                                readStyleImagePickerForMode.launch("image/*")
+                                val isNight = effect.isNight
+                                filePicker.pickFile(extensions = readerImageExtensions) { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.ReadStyleImageSelectedForMode(
+                                            Uri.fromFile(file),
+                                            isNight,
+                                        )
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenReadStyleImport,
                             is ReadBookEffect.OpenReadStyleImportAsNew,
@@ -479,12 +434,20 @@ fun ReadBookRouteScreen(
                             is ReadBookEffect.OpenReadStyleConfigsExport ->
                                 launchReadStyleFilePicker(effect)
                             is ReadBookEffect.OpenMenuCustomIconPicker -> {
-                                pendingMenuCustomIconId = effect.id
-                                menuCustomIconPicker.launch("image/*")
+                                val id = effect.id
+                                filePicker.pickFile(extensions = readerImageExtensions) { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.SaveMenuCustomIcon(id, Uri.fromFile(file))
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenTitleBarCustomIconPicker -> {
-                                pendingTitleBarCustomIconId = effect.id
-                                titleBarCustomIconPicker.launch("image/*")
+                                val id = effect.id
+                                filePicker.pickFile(extensions = readerImageExtensions) { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.SaveTitleBarCustomIcon(id, Uri.fromFile(file))
+                                    )
+                                }
                             }
                             is ReadBookEffect.OpenSystemTtsSettings -> {
                                 IntentHelp.openTTSSetting()
@@ -493,16 +456,23 @@ fun ReadBookRouteScreen(
                                 context.toastOnUi(effect.message)
                             }
                             is ReadBookEffect.OpenHighlightRuleImportPicker -> {
-                                importHighlightRulePicker.launch(
-                                    arrayOf(
-                                        "application/json",
-                                        "text/plain"
+                                filePicker.pickFile(extensions = listOf("json", "txt")) { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.HighlightRuleImportFileSelected(
+                                            Uri.fromFile(file)
+                                        )
                                     )
-                                )
+                                }
                             }
 
                             is ReadBookEffect.OpenHighlightRuleExportPicker -> {
-                                exportHighlightRulePicker.launch("highlightRule.json")
+                                filePicker.saveFile(suggestedName = "highlightRule.json") { file ->
+                                    viewModel.onIntent(
+                                        ReadBookIntent.ExportHighlightRulesToFile(
+                                            Uri.fromFile(file)
+                                        )
+                                    )
+                                }
                             }
 
                             is ReadBookEffect.Finish -> {
@@ -1017,7 +987,13 @@ fun ReadBookRouteScreen(
                         onOpenTextSelectMenuConfig = {
                             viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.TextSelectMenuConfig))
                         },
-                        onPickBookmarkBadgeImage = { bookmarkBadgeImagePicker.launch("image/*") },
+                        onPickBookmarkBadgeImage = {
+                            filePicker.pickFile(extensions = readerImageExtensions) { file ->
+                                viewModel.onIntent(
+                                    ReadBookIntent.BookmarkBadgeImageSelected(Uri.fromFile(file))
+                                )
+                            }
+                        },
                         onResetBookmarkBadge = {
                             viewModel.onIntent(ReadBookIntent.ClearBookmarkBadgeImage)
                         },
@@ -1189,40 +1165,39 @@ private fun AutoSuggestDayNightObserver(
 @Composable
 internal fun rememberReadStyleFilePickers(
     onIntent: (ReadBookIntent) -> Unit,
+    filePicker: LocalFilePickerState,
 ): (ReadBookEffect) -> Unit {
-    val importCurrent = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onIntent(ReadBookIntent.ReadStyleConfigImportSelected(it)) }
-    }
-    val importAsNew = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onIntent(ReadBookIntent.ReadStyleConfigImportAsNewSelected(it)) }
-    }
-    val exportCurrent = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        uri?.let { onIntent(ReadBookIntent.ReadStyleConfigExportSelected(it)) }
-    }
-    var pendingExportIndices by rememberSaveable { mutableStateOf<IntArray?>(null) }
-    val exportSelected = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        val indices = pendingExportIndices
-        pendingExportIndices = null
-        if (uri != null && indices != null) {
-            onIntent(ReadBookIntent.ReadStyleConfigsExportSelected(uri, indices.toList()))
-        }
-    }
     return { effect ->
         when (effect) {
-            ReadBookEffect.OpenReadStyleImport ->
-                importCurrent.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-            ReadBookEffect.OpenReadStyleImportAsNew ->
-                importAsNew.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-            is ReadBookEffect.OpenReadStyleExport -> exportCurrent.launch(effect.fileName)
+            ReadBookEffect.OpenReadStyleImport -> filePicker.pickFile(
+                extensions = listOf("zip"),
+            ) { file ->
+                onIntent(ReadBookIntent.ReadStyleConfigImportSelected(Uri.fromFile(file)))
+            }
+            ReadBookEffect.OpenReadStyleImportAsNew -> filePicker.pickFile(
+                extensions = listOf("zip"),
+            ) { file ->
+                onIntent(ReadBookIntent.ReadStyleConfigImportAsNewSelected(Uri.fromFile(file)))
+            }
+            is ReadBookEffect.OpenReadStyleExport -> filePicker.saveFile(
+                suggestedName = effect.fileName,
+            ) { file ->
+                onIntent(ReadBookIntent.ReadStyleConfigExportSelected(Uri.fromFile(file)))
+            }
             is ReadBookEffect.OpenReadStyleConfigsExport -> {
-                pendingExportIndices = effect.indices.toIntArray()
-                exportSelected.launch(effect.fileName)
+                val indices = effect.indices
+                filePicker.saveFile(suggestedName = effect.fileName) { file ->
+                    onIntent(
+                        ReadBookIntent.ReadStyleConfigsExportSelected(
+                            Uri.fromFile(file),
+                            indices,
+                        )
+                    )
+                }
             }
             else -> error("Unsupported read style file picker: $effect")
         }
     }
 }
+
+private val readerImageExtensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")

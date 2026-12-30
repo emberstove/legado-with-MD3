@@ -19,6 +19,8 @@ import io.legado.app.help.http.text
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.importComponents.ImportItemWrapper
 import io.legado.app.ui.widget.components.importComponents.ImportStatus
+import io.legado.app.utils.openOutputStreamCompat
+import io.legado.app.utils.openInputStreamCompat
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
@@ -268,7 +270,7 @@ class ReadHighlightRuleDelegate(
 
     fun importFile(uri: Uri) {
         Coroutine.async<String?>(scope, Dispatchers.IO) {
-            context.contentResolver.openInputStream(uri)?.use {
+            uri.openInputStreamCompat(context)?.use {
                 it.reader().readText()
             }
         }.onSuccess { text ->
@@ -358,7 +360,7 @@ class ReadHighlightRuleDelegate(
     fun exportToFile(uri: Uri) {
         val rules = _uiState.value.rules
         Coroutine.async(scope, Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
+            uri.openOutputStreamCompat(context)?.use { output ->
                 output.bufferedWriter().use { writer ->
                     writer.write(GSON.toJson(rules))
                 }

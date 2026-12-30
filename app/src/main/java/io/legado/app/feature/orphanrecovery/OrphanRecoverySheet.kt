@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.domain.model.RecoveryExportFormat
 import io.legado.app.ui.widget.components.privacy.PrivateReadGate
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
@@ -98,15 +100,7 @@ internal fun OrphanRecoveryHost(
     val url = state.bookUrl ?: return
     val close = { send(OrphanRecoveryIntent.Close) }
     var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val directory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val matches = pickingFor == url
-        pickingFor = null
-        if (uri != null && matches) {
-            val path = RecoveryExportFiles.rememberTree(uri)
-            ACache.get().put("exportBookPath", path)
-            send(OrphanRecoveryIntent.ExportTo(path))
-        }
-    }
+    val folderPicker = rememberLocalFolderPicker()
     var pickFolder by remember(url) { mutableStateOf(false) }
     PrivateReadGate(
         bookUrl = url, onExit = close, onOpenLocalPasswordSettings = onPasswordSettings,
@@ -117,13 +111,22 @@ internal fun OrphanRecoveryHost(
             FilePickerSheet(
                 show = pickFolder, onDismissRequest = { pickFolder = false },
                 title = stringResource(R.string.feature_orphan_recovery_export_folder),
-                onSelectSysDir = {
+                onSelectLocalDir = {
                     pickFolder = false
                     val remembered = state.exportDirectory ?: ACache.get().getAsString("exportBookPath")
                     pickingFor = url
-                    directory.launch(remembered?.let(android.net.Uri::parse)?.takeIf { it.scheme == "content" })
+                    folderPicker.launch(startPath = remembered) { dir ->
+                        val matches = pickingFor == url
+                        pickingFor = null
+                        if (matches) {
+                            val path = RecoveryExportFiles.rememberTree(android.net.Uri.fromFile(dir))
+                            ACache.get().put("exportBookPath", path)
+                            send(OrphanRecoveryIntent.ExportTo(path))
+                        }
+                    }
                 },
             )
+            LocalFolderPickerHost(folderPicker)
         }
     }
 }

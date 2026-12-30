@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
@@ -258,11 +259,8 @@ fun Uri.outputStream(context: Context): Result<OutputStream> {
                 val path = RealPathUtil.getPath(context, uri)
                     ?: throw NoStackTraceException("未获取到文件")
                 val file = File(path)
-                if (file.exists()) {
-                    return@runCatching FileOutputStream(file)
-                } else {
-                    throw NoStackTraceException("文件不存在")
-                }
+                file.parentFile?.mkdirs()
+                return@runCatching FileOutputStream(file)
             }
         } catch (e: Exception) {
             e.printOnDebug()
@@ -357,4 +355,58 @@ fun Uri.canRead(): Boolean {
         this,
         Intent.FLAG_GRANT_READ_URI_PERMISSION
     ) == PackageManager.PERMISSION_GRANTED
+}
+
+/**
+ * 兼容 content:// 与 file:// 的输入流：应用内选择器返回的是 file:// URI，
+ * ContentResolver 无法直接打开，需要按真实路径读取。
+ */
+fun Uri.openInputStreamCompat(context: Context): InputStream? {
+    return if (isContentScheme()) {
+        context.contentResolver.openInputStream(this)
+    } else {
+        val path = RealPathUtil.getPath(context, this) ?: return null
+        File(path).takeIf { it.exists() && it.isFile }?.inputStream()
+    }
+}
+
+/**
+ * 兼容 content:// 与 file:// 的输出流：file:// 时自动创建父目录与目标文件。
+ */
+fun Uri.openOutputStreamCompat(context: Context): OutputStream? {
+    return if (isContentScheme()) {
+        context.contentResolver.openOutputStream(this)
+    } else {
+        val path = RealPathUtil.getPath(context, this) ?: return null
+        val file = File(path)
+        file.parentFile?.mkdirs()
+        runCatching { file.outputStream() }.getOrNull()
+    }
+}
+
+/** 兼容 content:// 与 file:// 的 MIME 类型。 */
+fun Uri.mimeTypeCompat(context: Context): String? {
+    if (isContentScheme()) return context.contentResolver.getType(this)
+    val ext = path?.let { File(it).extension }?.lowercase()?.takeIf { it.isNotBlank() }
+        ?: return null
+    return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+}
+
+/** 兼容 content:// 与 file:// 的显示文件名。 */
+fun Uri.displayNameCompat(context: Context): String? {
+    if (isContentScheme()) {
+        val queried = runCatching {
+            context.contentResolver.query(
+                this,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        return queried ?: lastPathSegment
+    }
+    return path?.let { File(it).name } ?: lastPathSegment
 }

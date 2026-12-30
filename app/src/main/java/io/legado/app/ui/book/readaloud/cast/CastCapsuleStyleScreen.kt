@@ -2,8 +2,6 @@ package io.legado.app.ui.book.readaloud.cast
 
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +65,8 @@ import io.legado.app.help.readaloud.cast.CastCapsuleImageCache
 import io.legado.app.help.readaloud.cast.CastCapsuleStyleStore
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
+import io.legado.app.ui.widget.components.filePicker.LocalFilePickerHost
+import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.button.series.MediumTonalButton
@@ -96,6 +96,8 @@ import splitties.init.appCtx
  * 数值全部按百分比存（100 = 现在这颗胶囊），落到绘制侧再乘正文字号，字号变了比例不变。
  */
 
+private val capsuleImageExtensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
+
 @Composable
 fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
@@ -114,7 +116,6 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
     var pickerType by remember { mutableStateOf(type) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var colorNightSlot by rememberSaveable { mutableStateOf(false) }
-    var imageNightSlot by rememberSaveable { mutableStateOf(false) }
     val typeNames = mapOf(
         CastCapsuleStyleStore.ROLE to stringResource(R.string.capsule_style_role),
         CastCapsuleStyleStore.PLACEHOLDER to stringResource(R.string.capsule_style_placeholder),
@@ -145,37 +146,40 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
     }
     val imageFailedMsg = stringResource(R.string.capsule_style_image_failed)
     val styleSavedMsg = stringResource(R.string.capsule_style_saved)
-    val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val target = pickerType
-        val nightSlot = imageNightSlot
-        val current = drafts[target] ?: return@rememberLauncherForActivityResult
-        val replaced = if (nightSlot) current.bgImageNight else current.bgImage
-        scope.launch {
-            val saved = runCatching {
-                withContext(Dispatchers.IO) { CastCapsuleStyleStore.saveImage(appCtx, uri) }
-            }.getOrNull()
-            if (saved == null) {
-                context.toastOnUi(imageFailedMsg)
-                return@launch
+    val filePicker = rememberLocalFilePicker()
+    val pickCapsuleImage: (String, Boolean) -> Unit = { target, nightSlot ->
+        filePicker.pickFile(extensions = capsuleImageExtensions) { picked ->
+            val current = drafts[target]
+            if (current != null) {
+                val replaced = if (nightSlot) current.bgImageNight else current.bgImage
+                scope.launch {
+                    val saved = runCatching {
+                        withContext(Dispatchers.IO) {
+                            CastCapsuleStyleStore.saveImage(appCtx, Uri.fromFile(picked))
+                        }
+                    }.getOrNull()
+                    if (saved == null) {
+                        context.toastOnUi(imageFailedMsg)
+                        return@launch
+                    }
+                    val next = if (nightSlot) {
+                        current.copy(bgImageNight = saved)
+                    } else {
+                        current.copy(bgImage = saved)
+                    }
+                    applyStyle(target, next)
+                    if (replaced.isNotEmpty() &&
+                        replaced != next.bgImage &&
+                        replaced != next.bgImageNight
+                    ) {
+                        withContext(Dispatchers.IO) { CastCapsuleStyleStore.deleteImage(replaced) }
+                    }
+                    context.toastOnUi(styleSavedMsg)
+                }
             }
-            val next = if (nightSlot) {
-                current.copy(bgImageNight = saved)
-            } else {
-                current.copy(bgImage = saved)
-            }
-            applyStyle(target, next)
-            if (replaced.isNotEmpty() &&
-                replaced != next.bgImage &&
-                replaced != next.bgImageNight
-            ) {
-                withContext(Dispatchers.IO) { CastCapsuleStyleStore.deleteImage(replaced) }
-            }
-            context.toastOnUi(styleSavedMsg)
         }
     }
+    LocalFilePickerHost(filePicker)
 
     /**
      * 钉底预览条的真实高度（px）：列表要按它留底，不然最后一行「恢复默认」会被压在预览下面。
@@ -243,9 +247,7 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
                     showColorPicker = true
                 },
                 onPickImage = { night ->
-                    pickerType = pageType
-                    imageNightSlot = night
-                    imagePicker.launch(arrayOf("image/*"))
+                    pickCapsuleImage(pageType, night)
                 },
                 onClearImage = { night ->
                     val old = if (night) draft.bgImageNight else draft.bgImage

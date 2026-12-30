@@ -5,6 +5,7 @@ import android.net.Uri
 import com.google.gson.stream.JsonWriter
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.ui.main.bookshelf.BookUiItem
+import io.legado.app.utils.openOutputStreamCompat
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ class ExportBookshelfUseCase(
     suspend fun exportToUri(uri: Uri, items: List<BookUiItem>): Result<Unit> =
         withContext(Dispatchers.IO) {
             kotlin.runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
+                uri.openOutputStreamCompat(context)?.use { out ->
                     val writer = JsonWriter(OutputStreamWriter(out, "UTF-8"))
                     writer.setIndent("  ")
                     writer.beginArray()

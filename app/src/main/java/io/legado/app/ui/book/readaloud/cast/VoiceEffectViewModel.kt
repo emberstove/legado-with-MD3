@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.readaloud.cast
 
+import io.legado.app.utils.openOutputStreamCompat
 import android.app.Application
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
@@ -82,7 +83,7 @@ class VoiceEffectViewModel(
             is VoiceEffectIntent.ExportTo -> launchIo {
                 val text = VoiceEffectStore.exportText()
                 runCatching {
-                    context.contentResolver.openOutputStream(intent.uri, "wt")
+                    intent.uri.openOutputStreamCompat(context)
                         ?.use { it.write(text.toByteArray()) }
                 }
             }

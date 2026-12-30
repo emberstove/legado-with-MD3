@@ -31,6 +31,7 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.ui.widget.components.importComponents.BaseImportUiState
 import io.legado.app.ui.widget.components.importComponents.ImportItemWrapper
 import io.legado.app.ui.widget.components.importComponents.ImportStatus
+import io.legado.app.utils.openOutputStreamCompat
 import io.legado.app.utils.GSON
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.inputStream
@@ -631,7 +632,7 @@ class BookSourceViewModel(
     private fun exportSources(uri: Uri, ids: Set<String>) = launch {
         runCatching {
             val selected = repository.getAll().filter { ids.isEmpty() || it.bookSourceUrl in ids }
-            application.contentResolver.openOutputStream(uri)?.bufferedWriter()
+            uri.openOutputStreamCompat(application)?.bufferedWriter()
                 ?.use { it.write(GSON.toJson(selected)) }
                 ?: error(application.getString(io.legado.app.R.string.book_source_export_open_failed))
         }.onSuccess {
