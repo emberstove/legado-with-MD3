@@ -198,6 +198,7 @@ private fun BookshelfManageScreen(
     // 下面两处待导出集合直接存实体而不是 url：跨分组选中的书不在当前列表里，按 url 回查会漏掉
     var pendingExportBooks by remember { mutableStateOf<List<Book>>(emptyList()) }
     var exportSheetBooks by remember { mutableStateOf<List<Book>>(emptyList()) }
+    var exportFolderPath by remember { mutableStateOf(ACache.get().getAsString(BOOK_EXPORT_PATH_KEY)) }
     var customExportPath by remember { mutableStateOf("") }
     var customExportBook by remember { mutableStateOf<Book?>(null) }
     var customExportAllChapter by remember { mutableStateOf(false) }
@@ -288,6 +289,7 @@ private fun BookshelfManageScreen(
     fun onExportDirPicked(dirPath: String) {
         if (dirPath.isEmpty()) return
         ACache.get().put(exportBookPathKey, dirPath)
+        exportFolderPath = dirPath
         val pendingBooks = pendingExportBooks
         if (pendingBooks.isEmpty()) return
         if (pendingBooks.size == 1 && state.exportConfig.usesCustomEpubExport(pendingBooks.single().isImage)) {
@@ -1015,7 +1017,7 @@ private fun BookshelfManageScreen(
         onConfigChange = { config ->
             viewModel.dispatch(BookshelfManageScreenIntent.UpdateExportConfig(config))
         },
-        folderPath = ACache.get().getAsString(exportBookPathKey),
+        folderPath = exportFolderPath,
         onPickFolder = { selectExportFolder() },
         onExport = {
             showExportSheet = false
