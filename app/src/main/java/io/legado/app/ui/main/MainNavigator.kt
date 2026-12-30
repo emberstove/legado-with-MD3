@@ -430,6 +430,7 @@ object MainNavigator {
             is MainRouteTxtTocRulePreview -> {
                 if (
                     currentRoute == MainRouteHome ||
+                    currentRoute is MainRouteBookInfo ||
                     currentRoute is MainRouteToc ||
                     currentRoute is MainRouteTxtTocRulePreview ||
                     currentRoute is MainRouteReadBook ||
