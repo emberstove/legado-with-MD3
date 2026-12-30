@@ -86,16 +86,16 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标1 -->
+        <!-- 图标 0 T1 s3 -->
         <activity
-            android:name=".ui.main.Launcher1"
+            android:name=".ui.main.LauncherA0"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher1">
+            android:icon="@mipmap/launchera0">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -106,16 +106,16 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标2 -->
+        <!-- 图标 1 T1 s13 -->
         <activity
-            android:name=".ui.main.Launcher2"
+            android:name=".ui.main.LauncherA1"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher2">
+            android:icon="@mipmap/launchera1">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -126,16 +126,16 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标3 -->
+        <!-- 图标 2 T1 s15 -->
         <activity
-            android:name=".ui.main.Launcher3"
+            android:name=".ui.main.LauncherA2"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher3">
+            android:icon="@mipmap/launchera2">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -146,16 +146,16 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标4 -->
+        <!-- 图标 3 T1 s18 -->
         <activity
-            android:name=".ui.main.Launcher4"
+            android:name=".ui.main.LauncherA3"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher4">
+            android:icon="@mipmap/launchera3">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -166,16 +166,16 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标5 -->
+        <!-- 图标 4 T1 s20 -->
         <activity
-            android:name=".ui.main.Launcher5"
+            android:name=".ui.main.LauncherA4"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher5">
+            android:icon="@mipmap/launchera4">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -186,16 +186,296 @@
                 android:name="com.samsung.android.support.REMOTE_ACTION"
                 android:resource="@xml/spen_remote_actions" />
         </activity>
-        <!-- 图标6 -->
+        <!-- 图标 5 P4 s3 -->
         <activity
-            android:name=".ui.main.Launcher6"
+            android:name=".ui.main.LauncherA5"
             android:alwaysRetainTaskState="true"
             android:enabled="false"
             android:configChanges="locale|layoutDirection|uiMode|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
-            android:icon="@mipmap/launcher6">
+            android:icon="@mipmap/launchera5">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 6 P4 s13 -->
+        <activity
+            android:name=".ui.main.LauncherA6"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera6">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 7 P4 s15 -->
+        <activity
+            android:name=".ui.main.LauncherA7"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera7">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 8 P4 s18 -->
+        <activity
+            android:name=".ui.main.LauncherA8"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera8">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 9 P4 s20 -->
+        <activity
+            android:name=".ui.main.LauncherA9"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera9">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 10 R1 s3 -->
+        <activity
+            android:name=".ui.main.LauncherA10"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera10">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 11 R1 s13 -->
+        <activity
+            android:name=".ui.main.LauncherA11"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera11">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 12 R1 s15 -->
+        <activity
+            android:name=".ui.main.LauncherA12"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera12">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 13 R1 s18 -->
+        <activity
+            android:name=".ui.main.LauncherA13"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera13">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 14 R1 s20 -->
+        <activity
+            android:name=".ui.main.LauncherA14"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera14">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 15 R3 s3 -->
+        <activity
+            android:name=".ui.main.LauncherA15"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera15">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 16 R3 s13 -->
+        <activity
+            android:name=".ui.main.LauncherA16"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera16">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 17 R3 s15 -->
+        <activity
+            android:name=".ui.main.LauncherA17"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera17">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 18 R3 s18 -->
+        <activity
+            android:name=".ui.main.LauncherA18"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera18">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.samsung.android.support.REMOTE_ACTION" />
+            </intent-filter>
+
+            <meta-data
+                android:name="com.samsung.android.support.REMOTE_ACTION"
+                android:resource="@xml/spen_remote_actions" />
+        </activity>
+        <!-- 图标 19 R3 s20 -->
+        <activity
+            android:name=".ui.main.LauncherA19"
+            android:alwaysRetainTaskState="true"
+            android:enabled="false"
+            android:configChanges="locale|layoutDirection|uiMode|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/launchera19">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

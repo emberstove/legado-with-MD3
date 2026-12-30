@@ -31,13 +31,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.ui.main.Launcher0
-import io.legado.app.ui.main.Launcher1
-import io.legado.app.ui.main.Launcher2
-import io.legado.app.ui.main.Launcher3
-import io.legado.app.ui.main.Launcher4
-import io.legado.app.ui.main.Launcher5
-import io.legado.app.ui.main.Launcher6
 import io.legado.app.ui.main.LauncherW
+import io.legado.app.ui.main.LauncherA0
+import io.legado.app.ui.main.LauncherA1
+import io.legado.app.ui.main.LauncherA2
+import io.legado.app.ui.main.LauncherA3
+import io.legado.app.ui.main.LauncherA4
+import io.legado.app.ui.main.LauncherA5
+import io.legado.app.ui.main.LauncherA6
+import io.legado.app.ui.main.LauncherA7
+import io.legado.app.ui.main.LauncherA8
+import io.legado.app.ui.main.LauncherA9
+import io.legado.app.ui.main.LauncherA10
+import io.legado.app.ui.main.LauncherA11
+import io.legado.app.ui.main.LauncherA12
+import io.legado.app.ui.main.LauncherA13
+import io.legado.app.ui.main.LauncherA14
+import io.legado.app.ui.main.LauncherA15
+import io.legado.app.ui.main.LauncherA16
+import io.legado.app.ui.main.LauncherA17
+import io.legado.app.ui.main.LauncherA18
+import io.legado.app.ui.main.LauncherA19
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.text.AppText
@@ -138,12 +152,6 @@ object LauncherIcons {
 
     val list = listOf(
         LauncherIconItem(
-            value = "ic_launcher",
-            label = "iconMain",
-            resId = R.mipmap.ic_launcher,
-            component = ComponentName(appCtx, LauncherW::class.java)
-        ),
-        LauncherIconItem(
             value = "launcherw",
             label = "iconWhite",
             resId = R.mipmap.launcherw,
@@ -156,40 +164,124 @@ object LauncherIcons {
             component = ComponentName(appCtx, Launcher0::class.java)
         ),
         LauncherIconItem(
-            value = "launcher1",
-            label = "icon1",
-            resId = R.mipmap.launcher1,
-            component = ComponentName(appCtx, Launcher1::class.java)
+            value = "launcherA0",
+            label = "iconA0",
+            resId = R.mipmap.launchera0,
+            component = ComponentName(appCtx, LauncherA0::class.java)
         ),
         LauncherIconItem(
-            value = "launcher2",
-            label = "icon2",
-            resId = R.mipmap.launcher2,
-            component = ComponentName(appCtx, Launcher2::class.java)
+            value = "launcherA1",
+            label = "iconA1",
+            resId = R.mipmap.launchera1,
+            component = ComponentName(appCtx, LauncherA1::class.java)
         ),
         LauncherIconItem(
-            value = "launcher3",
-            label = "icon3",
-            resId = R.mipmap.launcher3,
-            component = ComponentName(appCtx, Launcher3::class.java)
+            value = "launcherA2",
+            label = "iconA2",
+            resId = R.mipmap.launchera2,
+            component = ComponentName(appCtx, LauncherA2::class.java)
         ),
         LauncherIconItem(
-            value = "launcher4",
-            label = "icon4",
-            resId = R.mipmap.launcher4,
-            component = ComponentName(appCtx, Launcher4::class.java)
+            value = "launcherA3",
+            label = "iconA3",
+            resId = R.mipmap.launchera3,
+            component = ComponentName(appCtx, LauncherA3::class.java)
         ),
         LauncherIconItem(
-            value = "launcher5",
-            label = "icon5",
-            resId = R.mipmap.launcher5,
-            component = ComponentName(appCtx, Launcher5::class.java)
+            value = "launcherA4",
+            label = "iconA4",
+            resId = R.mipmap.launchera4,
+            component = ComponentName(appCtx, LauncherA4::class.java)
         ),
         LauncherIconItem(
-            value = "launcher6",
-            label = "icon6",
-            resId = R.mipmap.launcher6,
-            component = ComponentName(appCtx, Launcher6::class.java)
+            value = "launcherA5",
+            label = "iconA5",
+            resId = R.mipmap.launchera5,
+            component = ComponentName(appCtx, LauncherA5::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA6",
+            label = "iconA6",
+            resId = R.mipmap.launchera6,
+            component = ComponentName(appCtx, LauncherA6::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA7",
+            label = "iconA7",
+            resId = R.mipmap.launchera7,
+            component = ComponentName(appCtx, LauncherA7::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA8",
+            label = "iconA8",
+            resId = R.mipmap.launchera8,
+            component = ComponentName(appCtx, LauncherA8::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA9",
+            label = "iconA9",
+            resId = R.mipmap.launchera9,
+            component = ComponentName(appCtx, LauncherA9::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA10",
+            label = "iconA10",
+            resId = R.mipmap.launchera10,
+            component = ComponentName(appCtx, LauncherA10::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA11",
+            label = "iconA11",
+            resId = R.mipmap.launchera11,
+            component = ComponentName(appCtx, LauncherA11::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA12",
+            label = "iconA12",
+            resId = R.mipmap.launchera12,
+            component = ComponentName(appCtx, LauncherA12::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA13",
+            label = "iconA13",
+            resId = R.mipmap.launchera13,
+            component = ComponentName(appCtx, LauncherA13::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA14",
+            label = "iconA14",
+            resId = R.mipmap.launchera14,
+            component = ComponentName(appCtx, LauncherA14::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA15",
+            label = "iconA15",
+            resId = R.mipmap.launchera15,
+            component = ComponentName(appCtx, LauncherA15::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA16",
+            label = "iconA16",
+            resId = R.mipmap.launchera16,
+            component = ComponentName(appCtx, LauncherA16::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA17",
+            label = "iconA17",
+            resId = R.mipmap.launchera17,
+            component = ComponentName(appCtx, LauncherA17::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA18",
+            label = "iconA18",
+            resId = R.mipmap.launchera18,
+            component = ComponentName(appCtx, LauncherA18::class.java)
+        ),
+        LauncherIconItem(
+            value = "launcherA19",
+            label = "iconA19",
+            resId = R.mipmap.launchera19,
+            component = ComponentName(appCtx, LauncherA19::class.java)
         ),
     )
 
