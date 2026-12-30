@@ -3259,7 +3259,7 @@ fun ReaderBackgroundSurface(
     val targetAlpha = if (isolatedBackgroundImage == null) 0f else backgroundImageAlpha
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = if (animateAppearance) tween(400) else snap(),
+        animationSpec = if (animateAppearance) tween(180) else snap(),
         label = "readerBackgroundAlpha",
     )
     Canvas(modifier) {
