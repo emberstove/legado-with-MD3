@@ -450,6 +450,7 @@ internal fun BookshelfSeriesPanel(
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = { onBookClick(item, sharedCoverKey) },
                                     onLongClick = { onBookLongClick(item, sharedCoverKey) },
+                                    onInfoClick = { onBookLongClick(item, sharedCoverKey) },
                                 )
                             }
                         }
@@ -541,6 +542,7 @@ private fun SeriesBookItem(
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onInfoClick: (() -> Unit)? = null,
 ) {
     BookItem(
         settings = settings,
@@ -562,6 +564,7 @@ private fun SeriesBookItem(
         sharedCoverKey = sharedCoverKey,
         onClick = onClick,
         onLongClick = onLongClick,
+        onInfoClick = onInfoClick,
     )
 }
 

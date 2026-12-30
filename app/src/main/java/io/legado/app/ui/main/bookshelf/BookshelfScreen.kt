@@ -2302,7 +2302,8 @@ fun BookshelfPage(
                                     onBookLongClick(bookUi.book, sharedCoverKey)
                                 }
                             }
-                        }
+                        },
+                        onInfoClick = { onBookLongClick(bookUi.book, sharedCoverKey) },
                     )
                 }
             }
