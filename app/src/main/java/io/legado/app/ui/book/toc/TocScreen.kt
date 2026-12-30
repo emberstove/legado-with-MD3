@@ -308,38 +308,30 @@ fun TocScreen(
     val deleteAudioText = stringResource(R.string.read_aloud_audio_download_delete)
     val bookmarkDefaultFileName = stringResource(R.string.bookmark)
 
+    // 当前章节名与「21 / 173」合并进同一标题槽：各引擎顶栏的 title / subtitle
+    // 起始位置并不一致（subtitle 会相对章节名左移），分开传会出现错位突出。
     val topBarTitle = remember(
         pagerState.currentPage,
         book?.name,
         book?.durChapterTitle,
+        book?.durChapterIndex,
+        book?.totalChapterNum,
     ) {
         when (pagerState.currentPage) {
             0 -> {
-                book?.durChapterTitle?.takeIf { it.isNotBlank() } ?: (book?.name ?: "")
+                val chapterTitle =
+                    book?.durChapterTitle?.takeIf { it.isNotBlank() } ?: (book?.name ?: "")
+                val durIndex = (book?.durChapterIndex ?: -1) + 1
+                val totalNum = book?.totalChapterNum ?: 0
+                if (durIndex > 0 && totalNum > 0) {
+                    "$chapterTitle · $durIndex / $totalNum"
+                } else {
+                    chapterTitle
+                }
             }
 
             1 -> bookmarkManagementTitle
             else -> book?.name ?: ""
-        }
-    }
-
-    val topBarSubtitle = remember(
-        pagerState.currentPage,
-        book?.durChapterIndex,
-        book?.totalChapterNum
-    ) {
-        when (pagerState.currentPage) {
-            0 -> {
-                val durIndex = (book?.durChapterIndex ?: -1) + 1
-                val totalNum = book?.totalChapterNum ?: 0
-                if (durIndex > 0 && totalNum > 0) {
-                    "$durIndex / $totalNum"
-                } else {
-                    null
-                }
-            }
-
-            else -> null
         }
     }
 
@@ -494,7 +486,6 @@ fun TocScreen(
         topBar = {
             DynamicTopAppBar(
                 title = topBarTitle,
-                subtitle = topBarSubtitle,
                 state = state,
                 scrollBehavior = scrollBehavior,
                 onBackClick = onBackClick,
