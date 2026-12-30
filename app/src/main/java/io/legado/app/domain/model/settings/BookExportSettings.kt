@@ -3,7 +3,7 @@ package io.legado.app.domain.model.settings
 import io.legado.app.domain.model.manga.MangaExportFormat
 
 data class BookExportSettings(
-    val bookExportFileName: String? = null,
+    val bookExportFileName: String? = "{name} {author}",
     val episodeExportFileName: String = "",
     val exportCharset: String = "UTF-8",
     val exportUseReplace: Boolean = true,
@@ -12,6 +12,6 @@ data class BookExportSettings(
     val enableCustomExport: Boolean = false,
     val exportType: Int = 0,
     val exportPictureFile: Boolean = false,
-    val parallelExportBook: Boolean = false,
+    val parallelExportBook: Boolean = true,
     val mangaExportFormat: MangaExportFormat = MangaExportFormat.Cbz,
 )

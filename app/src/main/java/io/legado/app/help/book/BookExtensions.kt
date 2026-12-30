@@ -683,7 +683,7 @@ fun Book.getExportFileName(
     template: String? = exportGateway.currentSettings.bookExportFileName,
 ): String {
     if (template.isNullOrBlank()) {
-        return "$name 作者：${getRealAuthor()}.$suffix"
+        return "$name ${getRealAuthor()}.$suffix"
     }
 
     return try {

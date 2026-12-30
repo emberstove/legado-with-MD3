@@ -31,7 +31,7 @@ class BookExportSettingsRepository : BookExportSettingsGateway {
 }
 
 internal fun Preferences.toBookExportSettings() = BookExportSettings(
-    bookExportFileName = compatDsString(PreferKey.bookExportFileName),
+    bookExportFileName = compatDsString(PreferKey.bookExportFileName) ?: "{name} {author}",
     episodeExportFileName = compatDsString(PreferKey.episodeExportFileName).orEmpty(),
     exportCharset = compatDsString(PreferKey.exportCharset) ?: "UTF-8",
     exportUseReplace = compatDsBoolean(PreferKey.exportUseReplace) ?: true,
@@ -40,7 +40,7 @@ internal fun Preferences.toBookExportSettings() = BookExportSettings(
     enableCustomExport = compatDsBoolean(PreferKey.enableCustomExport) ?: false,
     exportType = compatDsInt(PreferKey.exportType) ?: 0,
     exportPictureFile = compatDsBoolean(PreferKey.exportPictureFile) ?: false,
-    parallelExportBook = compatDsBoolean(PreferKey.parallelExportBook) ?: false,
+    parallelExportBook = compatDsBoolean(PreferKey.parallelExportBook) ?: true,
     mangaExportFormat = MangaExportFormat.fromValue(compatDsString(PreferKey.mangaExportFormat)),
 )
 

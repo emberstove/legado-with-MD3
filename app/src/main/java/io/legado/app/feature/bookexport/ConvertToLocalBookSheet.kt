@@ -1,7 +1,7 @@
 package io.legado.app.feature.bookexport
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +14,7 @@ import io.legado.app.R
 import io.legado.app.domain.gateway.BookExportSettingsGateway
 import io.legado.app.domain.model.settings.BookExportSettings
 import io.legado.app.ui.widget.components.filePicker.LocalFolderPickerHost
+import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.utils.ACache
 import kotlinx.coroutines.launch
@@ -57,11 +58,14 @@ fun ConvertToLocalBookSheet(
             }
         },
         onExport = onConfirm,
-        title = stringResource(R.string.convert_to_local_book),
-        exportText = stringResource(R.string.convert_to_local_book),
-        exportIcon = Icons.Default.Upload,
+        settingsTitle = stringResource(R.string.export_settings_title),
         options = BookExportOption.TXT_ONLY,
-        initialShowSettings = true,
+        inlineSettingsOnly = true,
+        endSheetAction = SheetAction(
+            icon = Icons.Default.Check,
+            contentDescription = stringResource(R.string.convert_to_local_book),
+            onClick = onConfirm,
+        ),
         showBookList = false,
         forceTextOptions = true,
     )

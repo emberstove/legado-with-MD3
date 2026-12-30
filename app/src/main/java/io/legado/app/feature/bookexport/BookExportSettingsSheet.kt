@@ -97,6 +97,9 @@ fun BookExportSettingsSheet(
     exportIcon: ImageVector = Icons.Default.Upload,
     options: Set<BookExportOption> = BookExportOption.ALL,
     initialShowSettings: Boolean = false,
+    /** 为 true 时常驻设置列表，隐藏左上角切换按钮，由 [endSheetAction] 直接确认。 */
+    inlineSettingsOnly: Boolean = false,
+    endSheetAction: SheetAction? = null,
     showBookList: Boolean = true,
     forceTextOptions: Boolean = false,
 ) {
@@ -125,6 +128,7 @@ fun BookExportSettingsSheet(
         forceTextOptions || books.any { !it.isImage }
     }
     val hasMangaBooks = remember(books) { books.any { it.isImage } }
+    val showingSettings = inlineSettingsOnly || showSettings
     val hasSettings = options.contains(BookExportOption.Folder) ||
             options.contains(BookExportOption.FileName) ||
             options.contains(BookExportOption.MangaFormat) ||
@@ -139,17 +143,18 @@ fun BookExportSettingsSheet(
             showSettings = initialShowSettings
             onDismissRequest()
         },
-        title = if (showSettings) settingsTitle else title,
-        startSheetAction = if (hasSettings) {
+        title = if (showingSettings) settingsTitle else title,
+        startSheetAction = if (hasSettings && !inlineSettingsOnly) {
             SheetAction(
                 onClick = { showSettings = !showSettings },
                 icon = if (showSettings) Icons.Default.Upload else Icons.Default.Settings,
                 contentDescription = if (showSettings) title else settingsTitle,
             )
         } else null,
+        endSheetAction = endSheetAction,
     ) {
         AnimatedContent(
-            targetState = showSettings,
+            targetState = showingSettings,
             transitionSpec = {
                 fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
             },
