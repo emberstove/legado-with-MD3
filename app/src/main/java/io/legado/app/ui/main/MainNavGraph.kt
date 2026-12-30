@@ -348,9 +348,9 @@ fun MainActivity.mainEntryProvider(
             },
             onPickLocalTocRule = { regex ->
                 onNavigateToRoute(
-                    MainRouteTxtTocRule(
-                        initialRule = regex,
-                        pickForBookUrl = route.bookUrl,
+                    MainRouteTxtTocRulePreview(
+                        bookUrl = route.bookUrl,
+                        currentTocRegex = regex,
                     )
                 )
             },
@@ -1534,6 +1534,8 @@ fun MainActivity.mainEntryProvider(
 
                 BookPageResult.TocCancelled -> bookInfoViewModel.onTocResult(null)
                 BookPageResult.InfoEdited -> bookInfoViewModel.onInfoEdited()
+                is BookPageResult.TxtTocRuleChosen ->
+                    bookInfoViewModel.onTocRuleChosen(result.rule)
                 else -> Unit
             }
         }
@@ -1545,6 +1547,14 @@ fun MainActivity.mainEntryProvider(
             coverPath = route.coverPath,
             viewModel = bookInfoViewModel,
             onOpenToc = { onNavigateToRoute(MainRouteToc(it)) },
+            onOpenTocRulePreview = { bookUrl, tocRegex ->
+                onNavigateToRoute(
+                    MainRouteTxtTocRulePreview(
+                        bookUrl = bookUrl,
+                        currentTocRegex = tocRegex,
+                    )
+                )
+            },
             onConvertedToLocal = { newBookUrl ->
                 closeBookPage(backStack, route, BookPageResult.BookDeleted)
                 onNavigateToRoute(MainRouteToc(newBookUrl))

@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
@@ -207,6 +208,7 @@ fun BookInfoScreen(
     onIntent: (BookInfoIntent) -> Unit,
     onBack: () -> Unit,
     onOpenExplore: (title: String, url: String) -> Unit = { _, _ -> },
+    onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit = { _, _ -> },
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     sharedCoverKey: String? = null,
@@ -277,6 +279,7 @@ fun BookInfoScreen(
             isEInkTheme = isEInkTheme,
             onConvertToLocal = { showConvertConfirm = true },
             onOpenExplore = onOpenExplore,
+            onOpenTocRulePreview = onOpenTocRulePreview,
             onNetworkCoverLoadError = { failedCoverPath ->
                 if (failedCoverPath == state.book?.coverPath) {
                     usesDefaultCover = true
@@ -338,6 +341,7 @@ private fun BookInfoScreenContent(
     onConvertToLocal: () -> Unit,
     onNetworkCoverLoadError: (String?) -> Unit,
     onOpenExplore: (title: String, url: String) -> Unit,
+    onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit,
 ) {
     val isMiuix = LegadoTheme.composeEngine == ComposeEngine.Miuix
     val intro = state.book?.intro
@@ -378,6 +382,7 @@ private fun BookInfoScreenContent(
                 onMenuAction = { onIntent(BookInfoIntent.MenuAction(it)) },
                 onConvertToLocal = onConvertToLocal,
                 onDeleteClick = { onIntent(BookInfoIntent.ShelfClick) },
+                onOpenTocRulePreview = onOpenTocRulePreview,
                 onBackPressed = onBack,
                 scrollBehavior = scrollBehavior,
             )
@@ -840,6 +845,7 @@ private fun BookInfoTransparentTopAppBar(
     onMenuAction: (BookInfoMenuAction) -> Unit,
     onConvertToLocal: () -> Unit,
     onDeleteClick: () -> Unit,
+    onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit,
     onBackPressed: () -> Unit,
     scrollBehavior: GlassTopAppBarScrollBehavior,
 ) {
@@ -869,6 +875,7 @@ private fun BookInfoTransparentTopAppBar(
                 onMenuAction = onMenuAction,
                 onConvertToLocal = onConvertToLocal,
                 onDeleteClick = onDeleteClick,
+                onOpenTocRulePreview = onOpenTocRulePreview,
             )
         }
         MiuixNativeTopBar(
@@ -910,6 +917,7 @@ private fun BookInfoTransparentTopAppBar(
                             onMenuAction = onMenuAction,
                             onConvertToLocal = onConvertToLocal,
                             onDeleteClick = onDeleteClick,
+                            onOpenTocRulePreview = onOpenTocRulePreview,
                         )
                     }
                 }
@@ -1001,6 +1009,7 @@ private fun BookInfoTopBarActions(
     onMenuAction: (BookInfoMenuAction) -> Unit,
     onConvertToLocal: () -> Unit,
     onDeleteClick: () -> Unit,
+    onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit,
 ) {
     // 未验证时只留返回：编辑/分享/更多都会导出真实书信息
     if (state.privateLocked) return
@@ -1009,6 +1018,16 @@ private fun BookInfoTopBarActions(
             onClick = { onMenuAction(BookInfoMenuAction.Edit) },
             imageVector = Icons.Default.Edit,
             contentDescription = stringResource(R.string.edit)
+        )
+    }
+    val currentBook = state.book
+    if (currentBook != null && currentBook.isLocal &&
+        currentBook.originName.endsWith(".txt", ignoreCase = true)
+    ) {
+        TopBarActionButton(
+            onClick = { onOpenTocRulePreview(currentBook.bookUrl, null) },
+            imageVector = Icons.Default.FormatListNumbered,
+            contentDescription = stringResource(R.string.txt_toc_rule),
         )
     }
     if (state.book?.isLocal == false && state.conversionProgress == null) {

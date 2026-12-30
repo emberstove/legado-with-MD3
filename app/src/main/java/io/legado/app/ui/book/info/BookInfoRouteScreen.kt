@@ -66,6 +66,7 @@ fun BookInfoRouteScreen(
     onBack: () -> Boolean = { true },
     onFinish: (resultCode: Int?, afterTransition: Boolean) -> Boolean = { _, _ -> true },
     onOpenSearch: (String) -> Unit,
+    onOpenTocRulePreview: (bookUrl: String, tocRegex: String?) -> Unit = { _, _ -> },
     onOpenBookSourceEdit: (String) -> Unit,
     onOpenSourceLogin: (String) -> Unit,
     onOpenToc: (String) -> Unit,
@@ -277,6 +278,7 @@ fun BookInfoRouteScreen(
                 onNavigateToExploreShow(title, origin, url, true)
             }
         },
+        onOpenTocRulePreview = onOpenTocRulePreview,
         sharedTransitionScope = sharedTransitionScope,
         animatedVisibilityScope = animatedVisibilityScope,
         sharedCoverKey = sharedCoverKey,

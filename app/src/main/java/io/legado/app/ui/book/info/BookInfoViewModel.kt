@@ -639,6 +639,17 @@ class BookInfoViewModel(
         }
     }
 
+    /** 目录规则预览页应用规则后回灌：更新本地 TXT 书的目录规则并重解析章节。 */
+    fun onTocRuleChosen(regex: String) {
+        val book = currentBook?.takeIf {
+            it.isLocal && it.originName.endsWith(".txt", ignoreCase = true)
+        } ?: return
+        book.tocUrl = regex
+        loadChapter(book, showLoading = false) {
+            showMessage(R.string.toc_rule_updated)
+        }
+    }
+
     fun refreshShelfState() {
         val bookUrl = currentBook?.bookUrl ?: return
         execute {
@@ -1305,6 +1316,7 @@ class BookInfoViewModel(
         runPreUpdateJs: Boolean = true,
         scope: CoroutineScope = viewModelScope,
         showLoading: Boolean = true,
+        onSuccess: (() -> Unit)? = null,
     ) {
         tocLoadFailed = false
         syncUiState(isTocLoading = showLoading)
@@ -1320,6 +1332,7 @@ class BookInfoViewModel(
                 currentBook = book
                 currentChapterList = it
                 syncUiState(isTocLoading = false)
+                onSuccess?.invoke()
             }.onError {
                 currentChapterList = emptyList()
                 tocLoadFailed = true
