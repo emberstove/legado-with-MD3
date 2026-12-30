@@ -454,6 +454,7 @@ class BookInfoViewModel(
                 dismissDialog()
                 saveRemark(intent.remark)
             }
+            is BookInfoIntent.ReplaceIntro -> saveIntro(intent.intro)
 
             is BookInfoIntent.SelectGroup -> {
                 dismissSheet()
@@ -898,6 +899,27 @@ class BookInfoViewModel(
                 currentBook = it
                 syncUiState()
                 success?.invoke()
+            }
+        }
+    }
+
+    fun saveIntro(intro: String) {
+        currentBook?.let { book ->
+            val oldIntro = book.intro
+            execute {
+                book.intro = intro
+                // 仅更新已入库书籍，避免把搜索结果等未入架书籍误写入书架
+                if (bookRepository.getBook(book.bookUrl) != null) {
+                    bookRepository.update(book)
+                }
+                book
+            }.onSuccess {
+                currentBook = it
+                syncUiState()
+                showMessage(R.string.save_success)
+            }.onError {
+                book.intro = oldIntro
+                showMessage("保存出错: ${it.localizedMessage}")
             }
         }
     }

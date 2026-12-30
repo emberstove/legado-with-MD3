@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Edit
@@ -183,8 +184,10 @@ import ui.feice.mochi.basic.MochiButtonDefaults
 import io.legado.app.ui.widget.components.variable.VariableEditorSheet
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.HtmlFormatter
+import io.legado.app.utils.getClipText
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.sendToClip
+import io.legado.app.utils.toastOnUi
 import kotlinx.collections.immutable.ImmutableList
 import io.legado.app.ui.widget.components.menu.AppAction
 import io.legado.app.ui.widget.components.menu.AppActionGroup
@@ -581,6 +584,9 @@ private fun BookInfoScreenContent(
                                             },
                                             onIntroImageLongClick = { source ->
                                                 onIntent(BookInfoIntent.IntroImageLongClick(source))
+                                            },
+                                            onReplaceIntro = { introText ->
+                                                onIntent(BookInfoIntent.ReplaceIntro(introText))
                                             },
                                         )
                                         state.relatedBooks.forEach { module ->
@@ -1759,6 +1765,7 @@ private fun BookInfoSummary(
     onIntroButtonClick: (name: String, click: String) -> Unit,
     onIntroImageClick: (click: String) -> Unit,
     onIntroImageLongClick: (source: String) -> Unit,
+    onReplaceIntro: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1839,6 +1846,7 @@ private fun BookInfoSummary(
             onButtonClick = onIntroButtonClick,
             onImageClick = onIntroImageClick,
             onImageLongClick = onIntroImageLongClick,
+            onReplaceIntro = onReplaceIntro,
         )
     }
 }
@@ -1859,6 +1867,7 @@ private fun BookInfoIntro(
     onButtonClick: (name: String, click: String) -> Unit,
     onImageClick: (click: String) -> Unit,
     onImageLongClick: (source: String) -> Unit,
+    onReplaceIntro: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val content = remember(intro) { parseBookInfoIntro(intro) }
@@ -1870,6 +1879,7 @@ private fun BookInfoIntro(
         return
     }
     val copyIntroLabel = stringResource(R.string.copy_intro)
+    val replaceIntroLabel = stringResource(R.string.replace)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1882,6 +1892,19 @@ private fun BookInfoIntro(
             style = LegadoTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
+        )
+        SmallPlainButton(
+            onClick = {
+                val clipText = context.getClipText()
+                if (clipText.isNullOrBlank()) {
+                    context.toastOnUi(R.string.clipboard_empty)
+                } else {
+                    onReplaceIntro(clipText)
+                }
+            },
+            icon = Icons.Default.ContentPaste,
+            text = replaceIntroLabel,
+            contentDescription = replaceIntroLabel,
         )
         SmallPlainButton(
             onClick = {

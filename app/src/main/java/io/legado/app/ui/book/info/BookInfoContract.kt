@@ -277,6 +277,9 @@ sealed interface BookInfoIntent {
     data object EventListClick : BookInfoIntent
     data class SetDefaultBookTreeUri(val value: String) : BookInfoIntent
 
+    /** 用剪贴板第一条文本替换书籍简介并保存。 */
+    data class ReplaceIntro(val intro: String) : BookInfoIntent
+
     /** 简介 HTML 中 `<button>名称@onclick:脚本</button>` 的点击。 */
     data class IntroButtonClick(val name: String, val click: String) : BookInfoIntent
 
