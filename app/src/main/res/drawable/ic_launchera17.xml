@@ -7,7 +7,7 @@
         android:scaleX="0.85"
         android:scaleY="0.85"
         android:translateX="7.2"
-        android:translateY="7.2">
+        android:translateY="1.2">
         <path android:pathData="M14 46 C28 40 40 40 48 46 L48 72 C40 66 28 66 14 72 Z M82 46 C68 40 56 40 48 46 L48 72 C56 66 68 66 82 72 Z" android:fillColor="#D96E8E" />
         <path android:pathData="M16 84 C28 77 39 91 48 84 C57 77 68 91 80 84" android:fillColor="@android:color/transparent" android:strokeColor="#9E93C3" android:strokeWidth="3" android:strokeLineCap="round" />
     </group>
