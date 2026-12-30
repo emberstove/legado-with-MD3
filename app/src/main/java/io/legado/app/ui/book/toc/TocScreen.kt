@@ -97,7 +97,7 @@ import io.legado.app.ui.widget.components.filePicker.rememberLocalFilePicker
 import io.legado.app.ui.widget.components.filePicker.rememberLocalFolderPicker
 import io.legado.app.R
 import io.legado.app.data.entities.Book
-import io.legado.app.domain.usecase.ConvertToLocalLocationStore
+import io.legado.app.feature.bookexport.ConvertToLocalBookSheet
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
@@ -241,17 +241,14 @@ fun TocRouteScreen(
         },
         initialPage = initialPage,
     )
-    val convertLocation = rememberConvertToLocalLocation()
-    if (showConvertConfirm) {
-        ConvertToLocalBookConfirmDialog(
-            location = convertLocation,
-            onConfirm = {
-                showConvertConfirm = false
-                viewModel.onIntent(TocIntent.ConvertToLocalBook)
-            },
-            onDismiss = { showConvertConfirm = false },
-        )
-    }
+    ConvertToLocalBookSheet(
+        show = showConvertConfirm,
+        onDismiss = { showConvertConfirm = false },
+        onConfirm = {
+            showConvertConfirm = false
+            viewModel.onIntent(TocIntent.ConvertToLocalBook)
+        },
+    )
     val conversion = state.conversionProgress
     if (conversion != null) {
         ConvertToLocalBookProgressDialog(conversion.first, conversion.second)
@@ -1353,89 +1350,6 @@ private fun StatusIcon(
             }
         }
     }
-}
-
-/** 「转为本地书」保存位置的当前状态与选择入口，三个转换入口共用。 */
-data class ConvertToLocalLocationState(
-    val label: String,
-    val isCustom: Boolean,
-    val onPick: () -> Unit,
-    val onReset: () -> Unit,
-)
-
-@Composable
-fun rememberConvertToLocalLocation(): ConvertToLocalLocationState {
-    val dirUri by ConvertToLocalLocationStore.dirUri.collectAsStateWithLifecycle()
-    val folderPicker = rememberLocalFolderPicker()
-    val usable = dirUri?.let { ConvertToLocalLocationStore.isUsable(it) } == true
-    val customName = dirUri?.takeIf { usable }?.let { ConvertToLocalLocationStore.displayName(it) }
-    val label = when {
-        usable -> customName ?: stringResource(R.string.convert_to_local_book_location_default)
-        dirUri != null -> stringResource(R.string.convert_to_local_book_location_expired)
-        else -> stringResource(R.string.convert_to_local_book_location_default)
-    }
-    LocalFolderPickerHost(folderPicker)
-    return ConvertToLocalLocationState(
-        label = label,
-        isCustom = dirUri != null,
-        onPick = {
-            folderPicker.launch(startPath = dirUri) { dir ->
-                ConvertToLocalLocationStore.save(Uri.fromFile(dir))
-            }
-        },
-        onReset = { ConvertToLocalLocationStore.clear() },
-    )
-}
-
-/** 「转为本地书」的二次确认弹窗，供详情页、目录页、阅读页目录面板共用。 */
-@Composable
-fun ConvertToLocalBookConfirmDialog(
-    location: ConvertToLocalLocationState,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.convert_to_local_book_confirm_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.convert_to_local_book_confirm_message))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clickable(onClick = location.onPick),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.convert_to_local_book_location),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = location.label,
-                        modifier = Modifier.weight(1.4f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (location.isCustom) {
-                        TextButton(onClick = location.onReset) {
-                            Text(stringResource(R.string.convert_to_local_book_location_reset))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onConfirm) {
-                Text(stringResource(R.string.convert_to_local_book))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
 }
 
 /** 「转为本地书」的进度弹窗，转换期间不可取消，避免半成品入库。 */

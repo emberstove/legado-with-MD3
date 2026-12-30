@@ -1961,7 +1961,7 @@
     <string name="convert_to_local_book_location_default">应用内（默认）</string>
     <string name="convert_to_local_book_location_reset">恢复默认</string>
     <string name="convert_to_local_book_location_unwritable">所选保存位置无法写入，请重新选择或恢复默认</string>
-    <string name="convert_to_local_book_location_setting_title">转为本地书保存位置</string>
+    <string name="convert_to_local_book_location_setting_title">书籍导出目录</string>
     <string name="convert_to_local_book_location_setting_message">选一次即可，之后所有转换都保存在这里，无需每次重选。</string>
     <string name="convert_to_local_book_location_change">更改位置</string>
     <string name="convert_to_local_book_location_expired">授权失效，请重选</string>

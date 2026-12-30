@@ -1,7 +1,6 @@
 package io.legado.app.domain.usecase
 
 import android.net.Uri
-import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import io.legado.app.R
 import io.legado.app.constant.AppLog
@@ -10,28 +9,25 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.BookSourceRepository
 import io.legado.app.domain.gateway.BookExportSettingsGateway
-import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
+import io.legado.app.feature.bookexport.BOOK_EXPORT_PATH_KEY
+import io.legado.app.feature.bookexport.BookTxtExporter
 import io.legado.app.help.book.BookHelp
-import io.legado.app.help.book.ContentProcessor
-import io.legado.app.help.book.MixedContentSegments
 import io.legado.app.help.book.isLocal
-import io.legado.app.model.CacheBook
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
-import io.legado.app.utils.mapAsync
+import io.legado.app.utils.ACache
+import io.legado.app.utils.FileDoc
+import io.legado.app.utils.checkWrite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.collectIndexed
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import splitties.init.appCtx
 import java.io.File
-import java.nio.charset.Charset
 import kotlin.coroutines.coroutineContext
 
 /** 与一键缓存的 CacheBookModel.DOWNLOAD_TIMEOUT_MS 对齐，避免单章卡死拖住整本转换。 */
@@ -39,14 +35,11 @@ private const val CONVERT_CHAPTER_TIMEOUT_MS = 120_000L
 
 /**
  * 把在线书一键转成书架里的本地 TXT：
- * 按当前目录顺序抓齐正文（优先读缓存，缺的联网抓并写缓存）→ 写出带章节标题的 TXT →
- * 作为新本地书入库 → 仅在上述全部成功且本地目录非空后，删除原在线书。
+ * 复用书架「书籍导出」的设置页与 TXT 写出引擎（编码、替换净化、章节名、文件名模板、导出目录），
+ * 仅在缺缓存时联网补齐正文；写出后作为新本地书入库并替换章节，全部成功后删除原在线书。
  *
- * 导出参数使用 [BookExportSettingsGateway] 的字符集/替换规则设置，但强制写章节标题、
- * 不上传 WebDAV；保存位置由 [ConvertToLocalLocationStore] 决定：默认写入应用私有持久目录，
- * 用户也可在系统目录选择器中自选文件夹。生成的 TXT 直接作为新本地书的正式文件保留
- * （importNewExport 不复制文件，成功后删除会导致新书「文件不存在」），
- * 仅在失败或取消时清理这份半成品。
+ * 生成的 TXT 直接作为新本地书的正式文件保留（importNewExport 不复制文件，成功后删除会导致
+ * 新书「文件不存在」），仅在失败或取消时清理这份半成品。
  */
 class ConvertOnlineBookToLocalUseCase(
     private val bookRepository: BookRepository,
@@ -54,7 +47,6 @@ class ConvertOnlineBookToLocalUseCase(
     private val deleteBooksUseCase: DeleteBooksUseCase,
     private val bookExportSettingsGateway: BookExportSettingsGateway,
     private val otherSettingsGateway: OtherSettingsGateway,
-    private val downloadCacheSettingsGateway: DownloadCacheSettingsGateway,
 ) {
     private val mutex = Mutex()
 
@@ -63,8 +55,7 @@ class ConvertOnlineBookToLocalUseCase(
         onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
     ): Result<Book> = mutex.withLock {
         withContext(Dispatchers.IO) {
-            var generatedFile: File? = null
-            var safFile: DocumentFile? = null
+            var generatedUri: Uri? = null
             var committed = false
             try {
                 val book = bookRepository.getBook(bookUrl)
@@ -79,44 +70,16 @@ class ConvertOnlineBookToLocalUseCase(
                     throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_no_chapters))
                 }
                 val settings = bookExportSettingsGateway.currentSettings
-                val charset = runCatching { Charset.forName(settings.exportCharset) }
-                    .getOrDefault(Charsets.UTF_8)
-                val useReplace = settings.exportUseReplace &&
-                    book.getUseReplaceRule(otherSettingsGateway.currentSettings.replaceEnableDefault)
-                val contentProcessor = ContentProcessor.get(book.name, book.origin)
+                val exportDir = ACache.get().getAsString(BOOK_EXPORT_PATH_KEY)
+                    ?.takeIf { it.isNotBlank() && runCatching { FileDoc.fromDir(it).checkWrite() }.getOrDefault(false) }
+                    ?: File(appCtx.filesDir, "online_to_local").apply { mkdirs() }.absolutePath
 
-                val safeName = "${book.name}_${book.author}_${System.currentTimeMillis()}"
-                    .replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_")
-                    .take(120)
-                val fileName = "$safeName.txt"
-                // 用户自选目录时写 SAF 文件；未选或目录不可写时回退应用内私有目录。
-                val dirUri = ConvertToLocalLocationStore.dirUri.value
-                val safDir = dirUri?.takeIf { it.startsWith("content://") }
-                    ?.let { DocumentFile.fromTreeUri(appCtx, it.toUri()) }
-                    ?.takeIf { it.isDirectory && it.canWrite() }
-                val fileDir = dirUri?.takeIf { it.startsWith("file://") }
-                    ?.let { Uri.parse(it).path?.let(::File) }
-                    ?.takeIf { it.isDirectory && it.canWrite() }
-                safFile = runCatching { safDir?.createFile("text/plain", fileName) }.getOrNull()
-                if (safFile == null) {
-                    val dir = fileDir ?: File(appCtx.filesDir, "online_to_local").apply { mkdirs() }
-                    generatedFile = File(dir, fileName)
-                }
-                val targetUri = safFile?.uri ?: Uri.fromFile(generatedFile!!)
-                val writer = safFile?.let { file ->
-                    appCtx.contentResolver.openOutputStream(file.uri)?.bufferedWriter(charset)
-                        ?: throw IllegalStateException(
-                            appCtx.getString(R.string.convert_to_local_book_location_unwritable)
-                        )
-                } ?: generatedFile!!.bufferedWriter(charset)
-
-                // 与一键缓存共用并发上限与单章超时策略：并发抓正文、按目录顺序写盘。
-                val concurrency = downloadCacheSettingsGateway.currentSettings
-                    .cacheBookThreadCount.coerceIn(1, CacheBook.maxDownloadConcurrency)
-                writer.use { bw ->
-                    flow {
-                        chapters.forEach { emit(it) }
-                    }.mapAsync(concurrency) { chapter ->
+                val targetUri = BookTxtExporter.export(
+                    book = book,
+                    dirPath = exportDir,
+                    settings = settings,
+                    defaultReplaceEnabled = otherSettingsGateway.currentSettings.replaceEnableDefault,
+                    contentProvider = { chapter ->
                         val cached = BookHelp.getContent(book, chapter)
                         if (!cached.isNullOrEmpty()) {
                             cached
@@ -140,24 +103,18 @@ class ConvertOnlineBookToLocalUseCase(
                                 )
                             }
                         }
-                    }.collectIndexed { index, raw ->
-                        coroutineContext.ensureActive()
-                        val plain = MixedContentSegments.toPlainText(
-                            contentProcessor.getContent(
-                                book = book,
-                                chapter = chapters[index],
-                                content = raw,
-                                includeTitle = true,
-                                useReplace = useReplace,
-                                chineseConvert = false,
-                                reSegment = false,
-                            ).toString(),
-                        )
-                        bw.write(plain)
-                        onProgress(index + 1, chapters.size)
+                    },
+                    onProgress = onProgress,
+                    uploadWebDav = false,
+                ).also { generatedUri = it }
+
+                val writtenLength = runCatching {
+                    if (targetUri.scheme == "file") {
+                        File(targetUri.path.orEmpty()).length()
+                    } else {
+                        appCtx.contentResolver.openFileDescriptor(targetUri, "r")?.use { it.statSize } ?: 0L
                     }
-                }
-                val writtenLength = safFile?.length() ?: generatedFile!!.length()
+                }.getOrDefault(0L)
                 if (writtenLength == 0L) {
                     throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_no_content))
                 }
@@ -188,8 +145,15 @@ class ConvertOnlineBookToLocalUseCase(
                 Result.failure(e)
             } finally {
                 if (!committed) {
-                    generatedFile?.delete()
-                    safFile?.let { runCatching { DocumentFile.fromSingleUri(appCtx, it.uri)?.delete() } }
+                    generatedUri?.let { uri ->
+                        runCatching {
+                            if (uri.scheme == "file") {
+                                File(uri.path.orEmpty()).delete()
+                            } else {
+                                DocumentFile.fromSingleUri(appCtx, uri)?.delete()
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -14,7 +14,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
-import io.legado.app.domain.usecase.ConvertToLocalLocationStore
+import io.legado.app.feature.bookexport.BOOK_EXPORT_PATH_KEY
+import io.legado.app.utils.ACache
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.filePicker.FilePickerSheet
@@ -66,9 +67,9 @@ fun OtherConfigRouteScreen(
                     viewModel.onIntent(OtherConfigIntent.TxtArchiveEnabledChanged(true))
                 }
                 OtherConfigEffect.OpenConvertToLocalBookDirectory -> folderPicker.launch(
-                    startPath = ConvertToLocalLocationStore.dirUri.value,
+                    startPath = ACache.get().getAsString(BOOK_EXPORT_PATH_KEY),
                 ) { dir ->
-                    ConvertToLocalLocationStore.save(Uri.fromFile(dir))
+                    ACache.get().put(BOOK_EXPORT_PATH_KEY, dir.absolutePath)
                 }
                 OtherConfigEffect.RestartWebService -> {
                     if (WebService.isRun) {

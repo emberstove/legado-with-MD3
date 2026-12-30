@@ -20,8 +20,6 @@ import io.legado.app.domain.gateway.BookshelfSettingsGateway
 import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
 import io.legado.app.domain.model.LocalBookshelfSort
 import io.legado.app.domain.model.settings.BookExportSettings
-import io.legado.app.domain.model.manga.MangaExportFormat
-import io.legado.app.feature.bookexport.BookExportOptions
 import io.legado.app.domain.usecase.BatchCacheDownloadUseCase
 import io.legado.app.domain.usecase.BatchChangeSourceCandidate
 import io.legado.app.domain.usecase.BatchChangeSourcePreviewItem
@@ -109,7 +107,7 @@ data class BookshelfManageScreenUiState(
     val batchChangeOptions: ChangeSourceMigrationOptions = ChangeSourceMigrationOptions(),
     val cacheVersion: Long = 0,
     val deleteBookOriginal: Boolean = LocalConfig.deleteBookOriginal,
-    val exportConfig: BookExportOptions = BookExportOptions(),
+    val exportConfig: BookExportSettings = BookExportSettings(),
     val bookSources: ImmutableList<BookSourcePart> = persistentListOf(),
 )
 
@@ -160,16 +158,7 @@ sealed interface BookshelfManageScreenIntent {
     data object AddAllPreviewItemsToShelf : BookshelfManageScreenIntent
     data object DismissChangeSourceStatus : BookshelfManageScreenIntent
     data object DismissBatchChangePreview : BookshelfManageScreenIntent
-    data class SetExportUseReplace(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetEnableCustomExport(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetExportNoChapterName(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetExportToWebDav(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetExportPictureFile(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetParallelExportBook(val enabled: Boolean) : BookshelfManageScreenIntent
-    data class SetExportType(val type: Int) : BookshelfManageScreenIntent
-    data class SetMangaExportFormat(val format: MangaExportFormat) : BookshelfManageScreenIntent
-    data class SetExportCharset(val charset: String) : BookshelfManageScreenIntent
-    data class SetBookExportFileName(val fileName: String?) : BookshelfManageScreenIntent
+    data class UpdateExportConfig(val config: BookExportSettings) : BookshelfManageScreenIntent
     data class SetEpisodeExportFileName(val fileName: String) : BookshelfManageScreenIntent
 }
 
@@ -311,46 +300,13 @@ class BookshelfManageScreenViewModel(
                 _uiState.update { it.copy(batchChangePreviewItems = emptyList()) }
             }
 
-            is BookshelfManageScreenIntent.SetExportUseReplace -> {
-                updateExportSetting { it.copy(exportUseReplace = intent.enabled) }
-                val msg = if (intent.enabled) "替换净化功能已开启" else "替换净化功能已关闭"
-                _effects.tryEmit(BookshelfManageScreenEffect.ShowMessage(msg))
-            }
-
-            is BookshelfManageScreenIntent.SetEnableCustomExport -> {
-                updateExportSetting { it.copy(enableCustomExport = intent.enabled) }
-            }
-
-            is BookshelfManageScreenIntent.SetExportNoChapterName -> {
-                updateExportSetting { it.copy(exportNoChapterName = intent.enabled) }
-            }
-
-            is BookshelfManageScreenIntent.SetExportToWebDav -> {
-                updateExportSetting { it.copy(exportToWebDav = intent.enabled) }
-            }
-
-            is BookshelfManageScreenIntent.SetExportPictureFile -> {
-                updateExportSetting { it.copy(exportPictureFile = intent.enabled) }
-            }
-
-            is BookshelfManageScreenIntent.SetParallelExportBook -> {
-                updateExportSetting { it.copy(parallelExportBook = intent.enabled) }
-            }
-
-            is BookshelfManageScreenIntent.SetExportType -> {
-                updateExportSetting { it.copy(exportType = intent.type) }
-            }
-
-            is BookshelfManageScreenIntent.SetMangaExportFormat -> {
-                updateExportSetting { it.copy(mangaExportFormat = intent.format) }
-            }
-
-            is BookshelfManageScreenIntent.SetExportCharset -> {
-                updateExportSetting { it.copy(exportCharset = intent.charset) }
-            }
-
-            is BookshelfManageScreenIntent.SetBookExportFileName -> {
-                updateExportSetting { it.copy(bookExportFileName = intent.fileName) }
+            is BookshelfManageScreenIntent.UpdateExportConfig -> {
+                val previous = bookExportSettingsGateway.currentSettings.exportUseReplace
+                updateExportSetting { intent.config }
+                if (previous != intent.config.exportUseReplace) {
+                    val msg = if (intent.config.exportUseReplace) "替换净化功能已开启" else "替换净化功能已关闭"
+                    _effects.tryEmit(BookshelfManageScreenEffect.ShowMessage(msg))
+                }
             }
 
             is BookshelfManageScreenIntent.SetEpisodeExportFileName -> {
@@ -547,23 +503,7 @@ class BookshelfManageScreenViewModel(
     }
 
     private fun syncExportConfig(settings: BookExportSettings) {
-        _uiState.update {
-            it.copy(
-                exportConfig = BookExportOptions(
-                    exportUseReplace = settings.exportUseReplace,
-                    enableCustomExport = settings.enableCustomExport,
-                    exportNoChapterName = settings.exportNoChapterName,
-                    exportToWebDav = settings.exportToWebDav,
-                    exportPictureFile = settings.exportPictureFile,
-                    parallelExportBook = settings.parallelExportBook,
-                    exportType = settings.exportType,
-                    mangaExportFormat = settings.mangaExportFormat,
-                    exportCharset = settings.exportCharset,
-                    bookExportFileName = settings.bookExportFileName,
-                    episodeExportFileName = settings.episodeExportFileName,
-                )
-            )
-        }
+        _uiState.update { it.copy(exportConfig = settings) }
     }
 
     private fun updateExportSetting(transform: (BookExportSettings) -> BookExportSettings) {

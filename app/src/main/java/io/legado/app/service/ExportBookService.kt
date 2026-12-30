@@ -24,6 +24,7 @@ import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.domain.gateway.TranslationSettingsGateway
 import io.legado.app.domain.model.settings.BookExportSettings
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.feature.bookexport.BookTxtExporter
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
@@ -276,8 +277,7 @@ class ExportBookService : BaseService(), KoinComponent {
                         exportTxt(exportConfig.path, book)
                         // Also export translation if cache exists
                         if (hasAnyTranslatedChapter(book, exportConfig.targetLanguage)) {
-                            val fileDoc = FileDoc.fromDir(exportConfig.path)
-                            exportTxt(fileDoc, book, ContentSource.Translation)
+                            exportTranslationTxt(exportConfig.path, book)
                         }
                     }
                     exportMsg[book.bookUrl] = getString(R.string.export_success)
@@ -307,57 +307,39 @@ class ExportBookService : BaseService(), KoinComponent {
         }
     }
 
-    private data class SrcData(
-        val chapter: BookChapter,
-        val index: Int,
-        val src: String
-    )
-
     private suspend fun exportTxt(path: String, book: Book) {
         exportMsg.remove(book.bookUrl)
         notifyExportBookChanged(book.bookUrl)
-        val fileDoc = FileDoc.fromDir(path)
-        exportTxt(fileDoc, book, ContentSource.Original)
+        BookTxtExporter.export(
+            book = book,
+            dirPath = path,
+            settings = currentExportSettings,
+            defaultReplaceEnabled = currentDefaultReplaceEnabled,
+            contentProvider = { BookHelp.getContent(book, it) },
+            onProgress = { completed, _ ->
+                notifyExportBookChanged(book.bookUrl)
+                exportProgress[book.bookUrl] = completed
+            },
+        )
     }
 
-    private suspend fun exportTxt(fileDoc: FileDoc, book: Book, source: ContentSource) {
+    private suspend fun exportTranslationTxt(path: String, book: Book) {
         val targetLanguage = currentTargetLanguage
-        val filename = when (source) {
-            ContentSource.Original -> book.getExportFileName("txt", currentExportSettings.bookExportFileName)
-            ContentSource.Translation -> getTranslatedFileName(
-                book.getExportFileName("txt", currentExportSettings.bookExportFileName),
-                targetLanguage,
-            )
-        }
-        fileDoc.find(filename)?.delete()
-
-        val bookDoc = fileDoc.createFileIfNotExist(filename)
-        val charset = Charset.forName(currentExportSettings.exportCharset)
-        bookDoc.openOutputStream().getOrThrow().bufferedWriter(charset).use { bw ->
-            getAllContents(book, source) { text, srcList ->
-                bw.write(text)
-                // Only export images for original source
-                if (source == ContentSource.Original) {
-                    srcList?.forEach {
-                        val vFile = BookHelp.getImage(book, it.chapter, it.src)
-                        if (vFile.exists()) {
-                            fileDoc.createFileIfNotExist(
-                                "${it.index}-${MD5Utils.md5Encode16(it.src)}.jpg",
-                                subDirs = arrayOf(
-                                    "${book.name}_${book.author}",
-                                    "images",
-                                    it.chapter.title
-                                )
-                            ).writeFile(vFile)
-                        }
-                    }
-                }
-            }
-        }
-        if (currentExportSettings.exportToWebDav) {
-            // 导出到webdav
-            AppWebDav.exportWebDav(bookDoc.uri, filename)
-        }
+        val originalFileName = book.getExportFileName("txt", currentExportSettings.bookExportFileName)
+        BookTxtExporter.export(
+            book = book,
+            dirPath = path,
+            settings = currentExportSettings,
+            defaultReplaceEnabled = currentDefaultReplaceEnabled,
+            contentProvider = { translationCacheRepository.readTranslation(book, it, targetLanguage) },
+            onProgress = { completed, _ ->
+                notifyExportBookChanged(book.bookUrl)
+                exportProgress[book.bookUrl] = completed
+            },
+            fileNameOverride = getTranslatedFileName(originalFileName, targetLanguage),
+            exportPictures = false,
+            uploadWebDav = false,
+        )
     }
 
     /**
@@ -383,87 +365,9 @@ class ExportBookService : BaseService(), KoinComponent {
         }
     }
 
-    private suspend fun getAllContents(
-        book: Book,
-        source: ContentSource,
-        append: (text: String, srcList: ArrayList<SrcData>?) -> Unit
-    ) = coroutineScope {
-        val useReplace = currentExportSettings.exportUseReplace &&
-                book.getUseReplaceRule(currentDefaultReplaceEnabled)
-        val contentProcessor = ContentProcessor.get(book.name, book.origin)
-        val qy = "${book.name}\n${
-            getString(R.string.author_show, book.getRealAuthor())
-        }\n${
-            getString(
-                R.string.intro_show,
-                "\n" + HtmlFormatter.format(book.getDisplayIntro())
-            )
-        }"
-        append(qy, null)
-        val threads = if (currentExportSettings.parallelExportBook) {
-            AppConst.MAX_THREAD
-        } else {
-            1
-        }
-        flow {
-            appDb.bookChapterDao.getChapterList(book.bookUrl).forEach { chapter ->
-                emit(chapter)
-            }
-        }.mapAsync(threads) { chapter ->
-            getExportData(book, chapter, contentProcessor, useReplace, source)
-        }.collectIndexed { index, result ->
-            notifyExportBookChanged(book.bookUrl)
-            exportProgress[book.bookUrl] = index
-            append.invoke(result.first, result.second)
-        }
-
-    }
-
     private fun notifyExportBookChanged(bookUrl: String) {
         postEvent(EventBus.EXPORT_BOOK, bookUrl)
         _exportBookUpdateFlow.tryEmit(bookUrl)
-    }
-
-    private suspend fun getExportData(
-        book: Book,
-        chapter: BookChapter,
-        contentProcessor: ContentProcessor,
-        useReplace: Boolean,
-        source: ContentSource
-    ): Pair<String, ArrayList<SrcData>?> {
-        val targetLanguage = currentTargetLanguage
-        val content = when (source) {
-            ContentSource.Original -> BookHelp.getContent(book, chapter)
-            ContentSource.Translation -> translationCacheRepository.readTranslation(book, chapter, targetLanguage)
-        }
-        val processedContent = MixedContentSegments.toPlainText(contentProcessor
-            .getContent(
-                book,
-                // 不导出vip标识
-                chapter.apply { isVip = false },
-                content ?: if (chapter.isVolume) "" else "null",
-                includeTitle = !currentExportSettings.exportNoChapterName,
-                useReplace = useReplace,
-                chineseConvert = false,
-                reSegment = false
-            ).toString())
-        if (currentExportSettings.exportPictureFile && source == ContentSource.Original) {
-            //txt导出图片文件 - only for original source
-            val srcList = arrayListOf<SrcData>()
-            MixedContentSegments.toPlainText(content.orEmpty()).split("\n").forEachIndexed { index, text ->
-                for (m in AppPattern.imgPattern.findAll(text)) {
-                    m.groupValues[1].takeIf { it.isNotEmpty() }?.let {
-                        // 段评气泡是排版时现算的，没有可导出的图片文件（#2593）
-                        if (isParagraphBubbleImageSrc(it)) return@let
-                        val src = NetworkUtils.getAbsoluteURL(chapter.url, it)
-                        srcList.add(SrcData(chapter, index, src))
-                    }
-                }
-            }
-            return Pair("\n\n$processedContent", srcList)
-        } else {
-            return Pair("\n\n$processedContent", null)
-        }
     }
 
     /**

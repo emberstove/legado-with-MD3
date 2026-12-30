@@ -800,6 +800,7 @@
     <string name="local_file_picker_confirm_count">確定（%1$d）</string>
     <string name="local_file_picker_overwrite_title">文件已存在</string>
     <string name="local_file_picker_overwrite_message">是否覆蓋「%1$s」？</string>
+    <string name="convert_to_local_book_location_setting_title">書籍匯出文件夾</string>
     <string name="sys_file_picker_multi">系統多選文件</string>
     <string name="use_local_file_picker_title">使用應用內文件選擇器</string>
     <string name="use_local_file_picker_summary">開啟後在應用內按真實目錄瀏覽（需授予「所有文件存取權限」）；關閉則使用系統文件選擇器</string>

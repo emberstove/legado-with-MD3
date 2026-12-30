@@ -84,8 +84,7 @@ import io.legado.app.help.book.isLocalTxt
 import io.legado.app.ui.book.read.ReadMenuSourceDropdown
 import io.legado.app.ui.book.toc.DownloadState
 import io.legado.app.ui.book.toc.TocBookmarkItemUi
-import io.legado.app.ui.book.toc.ConvertToLocalBookConfirmDialog
-import io.legado.app.ui.book.toc.rememberConvertToLocalLocation
+import io.legado.app.feature.bookexport.ConvertToLocalBookSheet
 import io.legado.app.ui.book.toc.ConvertToLocalBookProgressDialog
 import io.legado.app.ui.book.toc.TocEffect
 import io.legado.app.ui.book.toc.TocIntent
@@ -861,17 +860,14 @@ private fun ReaderBookTocPage(
             )
         }
     }
-    val convertLocation = rememberConvertToLocalLocation()
-    if (showConvertConfirm) {
-        ConvertToLocalBookConfirmDialog(
-            location = convertLocation,
-            onConfirm = {
-                showConvertConfirm = false
-                onIntent(TocIntent.ConvertToLocalBook)
-            },
-            onDismiss = { showConvertConfirm = false },
-        )
-    }
+    ConvertToLocalBookSheet(
+        show = showConvertConfirm,
+        onDismiss = { showConvertConfirm = false },
+        onConfirm = {
+            showConvertConfirm = false
+            onIntent(TocIntent.ConvertToLocalBook)
+        },
+    )
     val conversion = state.conversionProgress
     if (conversion != null) {
         ConvertToLocalBookProgressDialog(conversion.first, conversion.second)

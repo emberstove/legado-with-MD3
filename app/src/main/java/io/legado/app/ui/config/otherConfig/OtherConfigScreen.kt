@@ -11,7 +11,13 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
-import io.legado.app.ui.book.toc.rememberConvertToLocalLocation
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.legado.app.feature.bookexport.BOOK_EXPORT_PATH_KEY
+import io.legado.app.utils.ACache
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.SplicedColumnGroup
@@ -162,7 +168,10 @@ fun OtherConfigScreen(
                             )
                         }
                     )
-                    ConvertToLocalLocationSettingItem(onIntent = onIntent)
+                    ConvertToLocalLocationSettingItem(
+                        overlay = state.activeOverlay,
+                        onIntent = onIntent,
+                    )
                 }
 
                 SearchableSetting("other.anti_alias") {
@@ -326,13 +335,21 @@ fun OtherConfigScreen(
     }
 }
 
-/** 「转为本地书保存位置」与 TXT 归档目录同组管理，点开走同一套「选择操作」面板。 */
+/** 书籍导出目录：书架导出与「转为本地书」共用，点开走同一套「选择操作」面板。 */
 @Composable
-private fun ConvertToLocalLocationSettingItem(onIntent: (OtherConfigIntent) -> Unit) {
-    val location = rememberConvertToLocalLocation()
+private fun ConvertToLocalLocationSettingItem(
+    overlay: OtherConfigOverlay?,
+    onIntent: (OtherConfigIntent) -> Unit,
+) {
+    var exportDir by remember { mutableStateOf(ACache.get().getAsString(BOOK_EXPORT_PATH_KEY)) }
+    LaunchedEffect(overlay) {
+        if (overlay == null) {
+            exportDir = ACache.get().getAsString(BOOK_EXPORT_PATH_KEY)
+        }
+    }
     ClickableSettingItem(
         title = stringResource(R.string.convert_to_local_book_location_setting_title),
-        description = location.label,
+        description = exportDir,
         onClick = {
             onIntent(OtherConfigIntent.ShowOverlay(OtherConfigOverlay.ConvertToLocalBookFilePicker))
         }
