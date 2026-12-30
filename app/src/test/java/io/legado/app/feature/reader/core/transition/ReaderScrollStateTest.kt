@@ -24,19 +24,6 @@ class ReaderScrollStateTest {
         assertEquals(-840f, result.offsetPx)
     }
 
-    @Test fun crossingPreviousWithoutLaidOutPageUsesViewportPlaceholder() {
-        // 跳章后上一章尚未排版时，上滑仍应触发跨章装载（与向下跨章对称），
-        // 按一屏占位高度折算，而不是当作边界吞掉这次滑动。
-        val result = ReaderScrollPolicy.apply(0f, 60f, 0f, 1000f, 800f, true, true)
-        assertEquals(ReaderScrollCrossing.PREVIOUS, result.crossing)
-        assertEquals(-740f, result.offsetPx)
-        // 上一章业务上不存在时仍停在上边界。
-        val boundary = ReaderScrollPolicy.apply(0f, 60f, 0f, 1000f, 800f, false, true)
-        assertEquals(null, boundary.crossing)
-        assertTrue(boundary.hitBoundary)
-        assertEquals(0f, boundary.offsetPx)
-    }
-
     @Test fun finalPageClampsBottomToViewport() {
         val result = ReaderScrollPolicy.apply(-300f, -900f, 1000f, 1200f, 800f, true, false)
         assertTrue(result.hitBoundary)

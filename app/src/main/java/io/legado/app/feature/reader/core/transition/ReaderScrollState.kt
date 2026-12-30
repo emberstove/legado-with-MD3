@@ -102,14 +102,9 @@ object ReaderScrollPolicy {
         if (currentExtentPx <= 0f) return ReaderScrollResult(0f)
         val next = offsetPx + deltaPx
         if (next > 0f) {
-            // 与向下跨章对称：上一章业务上存在但尚未排版时，先按一屏占位高度折算跨章，
-            // 由宿主触发上一章装载并插入"加载中"占位页；否则这里会当作边界吞掉这次上滑，
-            // 直到上一章排版落地才突然能动，表现为跳章后上滑卡一下。
-            if (hasPrevious) {
-                val previousExtent = if (previousExtentPx > 0f) previousExtentPx else viewportExtentPx
-                return ReaderScrollResult(next - previousExtent, ReaderScrollCrossing.PREVIOUS)
-            }
-            return ReaderScrollResult(0f, hitBoundary = true)
+            return if (hasPrevious && previousExtentPx > 0f) {
+                ReaderScrollResult(next - previousExtentPx, ReaderScrollCrossing.PREVIOUS)
+            } else ReaderScrollResult(0f, hitBoundary = true)
         }
         if (!hasNext && next < 0f && next + currentExtentPx < viewportExtentPx) {
             return ReaderScrollResult(

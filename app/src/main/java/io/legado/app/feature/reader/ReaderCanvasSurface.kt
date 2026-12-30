@@ -2084,9 +2084,6 @@ private fun ScrollPageStack(
     loadImage: suspend (ReaderElement.Image) -> Bitmap?,
 ) {
     val cache = remember { ScrollPageDrawCache() }
-    val scope = rememberCoroutineScope()
-    var drawDataVersion by remember { mutableLongStateOf(0L) }
-    val preheatingKeys = remember { mutableSetOf<ReaderPageElementsKey>() }
     // 角色胶囊只跟主题（深浅模式切换），绝不跟正文/高亮样式取色
     val castColorArgb = LegadoTheme.colorScheme.onSurface.toArgb()
     val castVariantArgb = LegadoTheme.colorScheme.onSurfaceVariant.toArgb()
@@ -2158,7 +2155,6 @@ private fun ScrollPageStack(
             .graphicsLayer { translationY = offsetYState.floatValue },
     ) {
         redrawSignal.value
-        drawDataVersion
         // draw 期快照读：页窗口（同步换窗的 pending）变化只重绘不重组；拖拽平移只更新
         // graphicsLayer 变换，draw 块不执行。相邻页的 y 是栈坐标，整画布随层平移偏移。
         val window = windowProvider()
@@ -2175,23 +2171,7 @@ private fun ScrollPageStack(
             val pageVisibleTop = visibleTop - stackOffsetY
             val pageVisibleBottom = visibleBottom - stackOffsetY
             if (pageVisibleBottom <= 0f || pageVisibleTop >= page.scrollExtentPx) return
-            val data = cache.peek(page)
-            if (data == null) {
-                // 跨页/跳章首帧可能抢在 effect 预热前进入绘制：合并字形的真实字距测量
-                // 不能落在主线程，否则上滑跨入新章时必卡一帧。改由 Default 线程构建，
-                // 完成后递增版本号触发重绘，当前帧先跳过这一页。
-                val key = ReaderPageElementsKey(page.elements)
-                if (preheatingKeys.add(key)) {
-                    scope.launch(Dispatchers.Default) {
-                        cache.put(page, ScrollPageDrawData(page))
-                        withContext(Dispatchers.Main) {
-                            preheatingKeys.remove(key)
-                            drawDataVersion++
-                        }
-                    }
-                }
-                return
-            }
+            val data = cache.ensure(page)
             val selectedBounds = if (activeSelection != null || page.searchStart != null) {
                 data.textElements
                     .filter {
