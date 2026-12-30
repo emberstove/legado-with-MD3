@@ -153,6 +153,9 @@ class ConvertOnlineBookToLocalUseCase(
                 coroutineContext.ensureActive()
                 // 立即用「已启用的 TXT 目录规则」自动识别并落库，确认目录非空后再删原书。
                 val localChapters = LocalBook.getChapterList(imported)
+                if (localChapters.isEmpty()) {
+                    throw IllegalStateException(appCtx.getString(R.string.convert_to_local_book_no_chapters))
+                }
                 bookRepository.replaceChaptersAndUpdateBook(imported, localChapters)
 
                 // 与原书在书架里手动删除走同一条链路，避免遗漏书源回调与关联章节。

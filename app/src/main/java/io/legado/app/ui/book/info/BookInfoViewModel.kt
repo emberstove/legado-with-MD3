@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import coil3.ImageLoader
 import coil3.request.SuccessResult
 import coil3.toBitmap
@@ -15,6 +16,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
+import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
@@ -907,9 +909,11 @@ class BookInfoViewModel(
         currentBook?.let { book ->
             // 用户替换的简介必须写 customIntro：intro 是书源/本地文件抓取字段，
             // 刷新章节或书籍信息时会被覆写（本地 TXT 会截成首章前 500 字）。
+            // Book 构造时 customIntro 上限 5000 字，这里先截断，避免保存成功但重进后只剩前半截。
+            val safeIntro = intro.take(5000)
             val oldCustomIntro = book.customIntro
             execute {
-                book.customIntro = intro
+                book.customIntro = safeIntro
                 // 仅更新已入库书籍，避免把搜索结果等未入架书籍误写入书架
                 if (bookRepository.getBook(book.bookUrl) != null) {
                     bookRepository.update(book)
@@ -918,7 +922,11 @@ class BookInfoViewModel(
             }.onSuccess {
                 currentBook = it
                 syncUiState()
-                showMessage(R.string.save_success)
+                if (intro.length > safeIntro.length) {
+                    showMessage("简介超过 5000 字，已保存前 5000 字")
+                } else {
+                    showMessage(R.string.save_success)
+                }
             }.onError {
                 book.customIntro = oldCustomIntro
                 showMessage("保存出错: ${it.localizedMessage}")
@@ -1347,9 +1355,12 @@ class BookInfoViewModel(
         if (book.isLocal) {
             execute(scope) {
                 LocalBook.getChapterList(book).also {
-                    bookRepository.update(book)
-                    bookRepository.deleteChaptersByBook(book.bookUrl)
-                    bookRepository.insertChapters(*it.toTypedArray())
+                    // 更新书籍信息与重建目录必须在同一事务，避免中途失败留下空目录
+                    appDb.withTransaction {
+                        bookRepository.update(book)
+                        bookRepository.deleteChaptersByBook(book.bookUrl)
+                        bookRepository.insertChapters(*it.toTypedArray())
+                    }
                     ReadBook.onChapterListUpdated(book)
                 }
             }.onSuccess {
