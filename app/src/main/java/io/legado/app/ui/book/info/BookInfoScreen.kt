@@ -54,6 +54,7 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Edit
@@ -145,6 +146,7 @@ import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.AppTextField
 import io.legado.app.ui.widget.components.WebViewContainerCompose
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
+import io.legado.app.ui.widget.components.button.series.SmallPlainButton
 import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.card.HighlightTagRow
@@ -181,6 +183,7 @@ import io.legado.app.ui.widget.components.variable.VariableEditorSheet
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.HtmlFormatter
 import io.legado.app.utils.openUrl
+import io.legado.app.utils.sendToClip
 import kotlinx.collections.immutable.ImmutableList
 import io.legado.app.ui.widget.components.menu.AppAction
 import io.legado.app.ui.widget.components.menu.AppActionGroup
@@ -1846,6 +1849,30 @@ private fun BookInfoIntro(
             style = LegadoTheme.typography.bodyMedium,
         )
         return
+    }
+    val copyIntroLabel = stringResource(R.string.copy_intro)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AnimatedTextLine(
+            text = stringResource(R.string.book_intro),
+            style = LegadoTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        SmallPlainButton(
+            onClick = {
+                val copyText = HtmlFormatter.formatReadableText(intro)
+                if (copyText.isNotBlank()) context.sendToClip(copyText)
+            },
+            icon = Icons.Default.ContentCopy,
+            text = copyIntroLabel,
+            contentDescription = copyIntroLabel,
+        )
     }
     when (val c = content) {
         is BookInfoIntroContent.Web -> BookInfoWebIntro(
