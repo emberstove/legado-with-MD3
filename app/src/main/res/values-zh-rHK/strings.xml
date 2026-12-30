@@ -800,6 +800,10 @@
     <string name="local_file_picker_confirm_count">確定（%1$d）</string>
     <string name="local_file_picker_overwrite_title">文件已存在</string>
     <string name="local_file_picker_overwrite_message">是否覆蓋「%1$s」？</string>
+    <string name="sys_file_picker_multi">系統多選文件</string>
+    <string name="use_local_file_picker_title">使用應用內文件選擇器</string>
+    <string name="use_local_file_picker_summary">開啟後在應用內按真實目錄瀏覽（需授予「所有文件存取權限」）；關閉則使用系統文件選擇器</string>
+    <string name="file_picker_sys_path_unsupported">系統選擇器返回的路徑無法解析，請開啟「使用應用內文件選擇器」後重新選擇</string>
     <string name="local_folder_picker_permission_denied">未授予「所有文件存取權限」，無法瀏覽文件夾和文件；請授予後重試</string>
     <string name="local_folder_picker_rationale">應用內選擇文件夾需要「所有檔案存取權限」，用於直接開啟內部儲存空間根目錄、Download 根目錄等系統文件夾選擇器無法選擇的目錄。請在接下來的頁面中允許該權限。</string>
     <string name="app_folder_picker">自帶文件夾選擇器</string>

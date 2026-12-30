@@ -924,6 +924,10 @@
     <string name="local_file_picker_confirm_count">Confirm (%1$d)</string>
     <string name="local_file_picker_overwrite_title">File already exists</string>
     <string name="local_file_picker_overwrite_message">Overwrite \"%1$s\"?</string>
+    <string name="sys_file_picker_multi">System multi-select files</string>
+    <string name="use_local_file_picker_title">Use in-app file picker</string>
+    <string name="use_local_file_picker_summary">On: browse real storage paths in-app (requires All Files Access). Off: use the system picker</string>
+    <string name="file_picker_sys_path_unsupported">The system picker returned a path that cannot be resolved. Turn on the in-app file picker and try again.</string>
     <string name="local_folder_picker_permission_denied">\"All files access\" was not granted, so folders and files cannot be browsed. Please grant it and try again.</string>
     <string name="local_folder_picker_rationale">Browsing folders in the app needs \"All files access\" so it can open folders such as the internal storage root or the Download root, which the system folder picker cannot select. Please allow it on the next page.</string>
     <string name="app_folder_picker">App folder picker</string>

@@ -137,6 +137,8 @@ class OtherConfigViewModel(
                 updateOtherSetting { it.copy(webServiceWakeLock = intent.value) }
             is OtherConfigIntent.BlockSourceBrowserChanged ->
                 updateOtherSetting { it.copy(blockSourceBrowser = intent.value) }
+            is OtherConfigIntent.UseLocalFilePickerChanged ->
+                updateOtherSetting { it.copy(useLocalFilePicker = intent.value) }
             is OtherConfigIntent.SourceEditMaxLineChanged ->
                 updateOtherSetting { it.copy(sourceEditMaxLine = intent.value) }
             is OtherConfigIntent.WebPortChanged -> {
@@ -407,6 +409,7 @@ private fun OtherSettings.toUiState(current: OtherConfigUiState): OtherConfigUiS
         showAddToShelfAlert = showAddToShelfAlert,
         webServiceWakeLock = webServiceWakeLock,
         blockSourceBrowser = blockSourceBrowser,
+        useLocalFilePicker = useLocalFilePicker,
         sourceEditMaxLine = sourceEditMaxLine,
         webPort = webPort,
         processText = processText,

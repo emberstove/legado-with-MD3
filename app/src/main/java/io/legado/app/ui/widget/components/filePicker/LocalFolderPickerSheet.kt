@@ -14,6 +14,9 @@ import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -116,9 +119,16 @@ class LocalFolderPickerState internal constructor(private val context: Context) 
         private set
     var startPath by mutableStateOf<String?>(null)
         private set
+    internal var systemLauncher: ActivityResultLauncher<Uri?>? = null
     private var onPicked: ((File) -> Unit)? = null
 
     fun launch(startPath: String? = null, onPicked: (File) -> Unit) {
+        val launcher = systemLauncher
+        if (!FilePickerMode.useLocalPicker && launcher != null) {
+            this.onPicked = onPicked
+            launcher.launch(FilePickerMode.initialTreeUri(startPath))
+            return
+        }
         ensureAllFilesAccess(
             context = context,
             rationaleRes = R.string.local_folder_picker_rationale,
@@ -129,6 +139,18 @@ class LocalFolderPickerState internal constructor(private val context: Context) 
             },
             onDenied = { context.toastAllFilesAccessDenied() },
         )
+    }
+
+    internal fun onSystemFolderResult(uri: Uri?) {
+        val callback = onPicked
+        onPicked = null
+        if (uri == null) return
+        val dir = FilePickerMode.resolveDir(context, uri)
+        if (dir != null) {
+            callback?.invoke(dir)
+        } else {
+            FilePickerMode.toastUnsupported(context)
+        }
     }
 
     internal fun dismiss() {
@@ -145,7 +167,11 @@ class LocalFolderPickerState internal constructor(private val context: Context) 
 @Composable
 fun rememberLocalFolderPicker(): LocalFolderPickerState {
     val context = LocalContext.current
-    return remember(context) { LocalFolderPickerState(context) }
+    val state = remember(context) { LocalFolderPickerState(context) }
+    state.systemLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        state.onSystemFolderResult(uri)
+    }
+    return state
 }
 
 /** 放在页面根部的选择器弹层，与 [rememberLocalFolderPicker] 配套使用。 */
@@ -423,7 +449,12 @@ fun showLocalFolderPickerDialog(
     context: Context,
     startPath: String?,
     onPicked: (File) -> Unit,
+    systemPicker: (() -> Unit)? = null,
 ) {
+    if (!FilePickerMode.useLocalPicker && systemPicker != null) {
+        systemPicker()
+        return
+    }
     ensureAllFilesAccess(
         context = context,
         rationaleRes = R.string.local_folder_picker_rationale,

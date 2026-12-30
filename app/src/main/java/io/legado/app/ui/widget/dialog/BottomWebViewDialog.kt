@@ -30,6 +30,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.Keep
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
@@ -72,6 +73,7 @@ import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.ui.association.OnLineImportActivity
+import io.legado.app.ui.widget.components.filePicker.FilePickerMode
 import io.legado.app.ui.widget.components.filePicker.showLocalFolderPickerDialog
 import io.legado.app.utils.ACache
 import io.legado.app.utils.GSON
@@ -150,6 +152,18 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         }
     private var appliedDarkTheme: Boolean? = null
     private var pendingSaveImage: String? = null
+
+    private val systemFolderPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null && FilePickerMode.resolveDir(requireContext(), uri) == null) {
+                FilePickerMode.toastUnsupported(requireContext())
+                return@registerForActivityResult
+            }
+            if (uri == null) return@registerForActivityResult
+            ACache.get().put(imagePathKey, uri.toString())
+            saveImage(pendingSaveImage, uri)
+            pendingSaveImage = null
+        }
 
     private lateinit var currentWebView: WebView
     private var source: BaseSource? = null
@@ -691,12 +705,17 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                 saveImage(webPic, lastPath.toUri())
             } else {
                 pendingSaveImage = webPic
-                showLocalFolderPickerDialog(requireContext(), lastPath) { dir ->
-                    val uri = Uri.fromFile(dir)
-                    ACache.get().put(imagePathKey, uri.toString())
-                    saveImage(pendingSaveImage, uri)
-                    pendingSaveImage = null
-                }
+                showLocalFolderPickerDialog(
+                    context = requireContext(),
+                    startPath = lastPath,
+                    onPicked = { dir ->
+                        val uri = Uri.fromFile(dir)
+                        ACache.get().put(imagePathKey, uri.toString())
+                        saveImage(pendingSaveImage, uri)
+                        pendingSaveImage = null
+                    },
+                    systemPicker = { systemFolderPicker.launch(FilePickerMode.initialTreeUri(lastPath)) },
+                )
             }
         }
     }

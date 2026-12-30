@@ -892,6 +892,10 @@
     <string name="local_file_picker_confirm_count">确定（%1$d）</string>
     <string name="local_file_picker_overwrite_title">文件已存在</string>
     <string name="local_file_picker_overwrite_message">是否覆盖“%1$s”？</string>
+    <string name="sys_file_picker_multi">系统多选文件</string>
+    <string name="use_local_file_picker_title">使用应用内文件选择器</string>
+    <string name="use_local_file_picker_summary">开启后在应用内按真实目录浏览（需授予「所有文件访问权限」）；关闭则使用系统文件选择器</string>
+    <string name="file_picker_sys_path_unsupported">系统选择器返回的路径无法解析，请开启「使用应用内文件选择器」后重新选择</string>
     <string name="local_folder_picker_permission_denied">未授予“所有文件访问权限”，无法浏览文件夹和文件；请授予后重试</string>
     <string name="local_folder_picker_rationale">应用内选择文件夹需要“所有文件访问权限”，用于直接打开内部存储根目录、Download 根目录等系统文件夹选择器无法选择的目录。请在接下来的页面中允许该权限。</string>
     <string name="app_folder_picker">自带文件夹选择器</string>

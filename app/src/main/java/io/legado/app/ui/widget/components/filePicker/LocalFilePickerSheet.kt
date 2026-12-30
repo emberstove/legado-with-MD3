@@ -1,7 +1,11 @@
 package io.legado.app.ui.widget.components.filePicker
 
 import android.content.Context
+import android.net.Uri
 import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -79,15 +83,38 @@ data class LocalFilePickerRequest(
  * 自动处理“所有文件访问权限”的申请与拒绝提示，调用方不再需要注册系统
  * OpenDocument / GetContent / CreateDocument / OpenMultipleDocuments 等。
  */
+internal data class SystemFilePickerLaunchers(
+    val openFile: ActivityResultLauncher<Array<String>>,
+    val openFiles: ActivityResultLauncher<Array<String>>,
+    val createFile: ActivityResultLauncher<Pair<String, String>>,
+)
+
 @Stable
 class LocalFilePickerState internal constructor(private val context: Context) {
     var visible by mutableStateOf(false)
         private set
     internal var request by mutableStateOf<LocalFilePickerRequest?>(null)
         private set
+    internal var systemLaunchers: SystemFilePickerLaunchers? = null
     private var onPicked: ((List<File>) -> Unit)? = null
 
     private fun launch(request: LocalFilePickerRequest, onPicked: (List<File>) -> Unit) {
+        val launchers = systemLaunchers
+        if (!FilePickerMode.useLocalPicker && launchers != null) {
+            this.onPicked = onPicked
+            when (request.mode) {
+                LocalFilePickMode.SINGLE ->
+                    launchers.openFile.launch(FilePickerMode.mimeTypesOf(request.extensions))
+                LocalFilePickMode.MULTIPLE ->
+                    launchers.openFiles.launch(FilePickerMode.mimeTypesOf(request.extensions))
+                LocalFilePickMode.SAVE ->
+                    launchers.createFile.launch(
+                        FilePickerMode.mimeTypeOfName(request.suggestedName) to
+                                request.suggestedName.orEmpty(),
+                    )
+            }
+            return
+        }
         ensureAllFilesAccess(
             context = context,
             rationaleRes = R.string.local_folder_picker_rationale,
@@ -98,6 +125,18 @@ class LocalFilePickerState internal constructor(private val context: Context) {
             },
             onDenied = { context.toastAllFilesAccessDenied() },
         )
+    }
+
+    internal fun onSystemFileResult(uris: List<Uri>) {
+        val callback = onPicked
+        onPicked = null
+        if (uris.isEmpty()) return
+        val files = uris.mapNotNull { FilePickerMode.resolveFile(context, it) }
+        if (files.isNotEmpty()) {
+            callback?.invoke(files)
+        } else {
+            FilePickerMode.toastUnsupported(context)
+        }
     }
 
     /** 选择单个文件，[extensions] 为空表示不限制扩展名 */
@@ -149,7 +188,18 @@ class LocalFilePickerState internal constructor(private val context: Context) {
 @Composable
 fun rememberLocalFilePicker(): LocalFilePickerState {
     val context = LocalContext.current
-    return remember(context) { LocalFilePickerState(context) }
+    val state = remember(context) { LocalFilePickerState(context) }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        state.onSystemFileResult(listOfNotNull(uri))
+    }
+    val openFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        state.onSystemFileResult(uris)
+    }
+    val createFile = rememberLauncherForActivityResult(CreateFileContract()) { uri ->
+        state.onSystemFileResult(listOfNotNull(uri))
+    }
+    state.systemLaunchers = SystemFilePickerLaunchers(openFile, openFiles, createFile)
+    return state
 }
 
 /** 放在页面根部的选择器弹层，与 [rememberLocalFilePicker] 配套使用。 */
@@ -496,7 +546,12 @@ fun showLocalFilePickerDialog(
     startPath: String? = null,
     extensions: List<String>? = null,
     onPicked: (File) -> Unit,
+    systemPicker: (() -> Unit)? = null,
 ) {
+    if (!FilePickerMode.useLocalPicker && systemPicker != null) {
+        systemPicker()
+        return
+    }
     ensureAllFilesAccess(
         context = context,
         rationaleRes = R.string.local_folder_picker_rationale,

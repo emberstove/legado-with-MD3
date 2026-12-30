@@ -101,6 +101,15 @@ fun OtherConfigScreen(
                         onCheckedChange = { onIntent(OtherConfigIntent.WebServiceAutoStartChanged(it)) }
                     )
                 }
+
+                SearchableSetting("other.use_local_file_picker") {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.use_local_file_picker_title),
+                        description = stringResource(R.string.use_local_file_picker_summary),
+                        checked = state.useLocalFilePicker,
+                        onCheckedChange = { onIntent(OtherConfigIntent.UseLocalFilePickerChanged(it)) }
+                    )
+                }
             }
 
             SplicedColumnGroup(title = stringResource(R.string.main_activity)) {

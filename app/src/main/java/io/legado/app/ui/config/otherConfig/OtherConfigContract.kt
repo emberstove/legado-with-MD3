@@ -20,6 +20,7 @@ data class OtherConfigUiState(
     val txtArchiveTreeUri: String? = null,
     val antiAlias: Boolean = false,
     val replaceEnableDefault: Boolean = true,
+    val useLocalFilePicker: Boolean = false,
     val mediaButtonOnExit: Boolean = true,
     val readAloudByMediaButton: Boolean = false,
     val ignoreAudioFocus: Boolean = false,
@@ -105,6 +106,7 @@ sealed interface OtherConfigIntent {
     data class ShowAddToShelfAlertChanged(val value: Boolean) : OtherConfigIntent
     data class WebServiceWakeLockChanged(val value: Boolean) : OtherConfigIntent
     data class BlockSourceBrowserChanged(val value: Boolean) : OtherConfigIntent
+    data class UseLocalFilePickerChanged(val value: Boolean) : OtherConfigIntent
     data class SourceEditMaxLineChanged(val value: Int) : OtherConfigIntent
     data class WebPortChanged(val value: Int) : OtherConfigIntent
     data class ProcessTextChanged(val value: Boolean) : OtherConfigIntent

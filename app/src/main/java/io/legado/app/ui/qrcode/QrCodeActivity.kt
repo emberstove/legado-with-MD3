@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import androidx.activity.result.contract.ActivityResultContracts
 import com.google.zxing.Result
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -18,15 +19,27 @@ class QrCodeActivity : BaseActivity<ActivityQrcodeCaptureBinding>(), ScanResultC
 
     override val binding by viewBinding(ActivityQrcodeCaptureBinding::inflate)
 
+    private val systemImagePicker =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val bytes = runCatching {
+                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            }.getOrNull() ?: return@registerForActivityResult
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            onScanResultCallback(QRCodeUtils.parseCodeResult(bitmap))
+        }
+
     private fun selectQrImage() {
         showLocalFilePickerDialog(
             context = this,
             extensions = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif"),
-        ) { file ->
-            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@showLocalFilePickerDialog
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            onScanResultCallback(QRCodeUtils.parseCodeResult(bitmap))
-        }
+            onPicked = { file ->
+                val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@showLocalFilePickerDialog
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                onScanResultCallback(QRCodeUtils.parseCodeResult(bitmap))
+            },
+            systemPicker = { systemImagePicker.launch("image/*") },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

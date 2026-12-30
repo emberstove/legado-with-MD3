@@ -34,10 +34,14 @@ fun FilePickerSheet(
         onDismissRequest = onDismissRequest,
         title = title
     ) {
+        val useLocalPicker = FilePickerMode.useLocalPicker
+
         onSelectLocalDir?.let {
             OptionCard(
                 icon = Icons.Default.FolderOpen,
-                text = stringResource(R.string.local_folder_picker),
+                text = stringResource(
+                    if (useLocalPicker) R.string.local_folder_picker else R.string.sys_folder_picker,
+                ),
                 onClick = it
             )
         }
@@ -45,7 +49,9 @@ fun FilePickerSheet(
         onSelectFile?.let {
             OptionCard(
                 icon = Icons.AutoMirrored.Filled.InsertDriveFile,
-                text = stringResource(R.string.local_file_picker),
+                text = stringResource(
+                    if (useLocalPicker) R.string.local_file_picker else R.string.sys_file_picker,
+                ),
                 onClick = { it(extensionsOf(allowExtensions)) }
             )
         }
@@ -53,7 +59,9 @@ fun FilePickerSheet(
         onSelectFiles?.let {
             OptionCard(
                 icon = Icons.AutoMirrored.Filled.InsertDriveFile,
-                text = stringResource(R.string.local_file_picker_multi),
+                text = stringResource(
+                    if (useLocalPicker) R.string.local_file_picker_multi else R.string.sys_file_picker_multi,
+                ),
                 onClick = { it(extensionsOf(allowExtensions)) }
             )
         }
