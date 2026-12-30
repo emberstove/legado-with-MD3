@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -873,7 +872,7 @@ fun BookItem(
                 sharedCoverKey = sharedCoverKey,
                 topEndOverlay = if (onInfoClick != null && !isEditMode && !locked) {
                     {
-                        // 视觉 24dp 圆形半透明底 + 14dp 图标，热区 32dp；
+                        // 纯透明热区 32dp，不绘制任何图标或底色以免遮挡封面；
                         // 子级 clickable 消费点击，不会冒泡触发整卡「打开阅读」。
                         val infoLabel = stringResource(R.string.book_info)
                         Box(
@@ -885,23 +884,7 @@ fun BookItem(
                                     onClick = onInfoClick,
                                 )
                                 .semantics { contentDescription = infoLabel },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.48f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
+                        )
                     }
                 } else null,
             )
