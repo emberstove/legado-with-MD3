@@ -9,6 +9,9 @@ import kotlin.reflect.KClass
 
 /** 阅读与宿主浮层拥有专门的呈现，不参与普通页面的父子双栏。 */
 private val standaloneMainRoutes = setOf(
+    // 目录规则预览页要作为子页压在来源页之上，关闭时才能把选中的规则回传给来源页；
+    // 若被当成普通右栏子页，会替换掉来源页导致结果无人接收。
+    MainRouteTxtTocRulePreview::class,
     MainRouteReadBook::class,
     MainRouteReadManga::class,
     MainRouteAudioPlay::class,
