@@ -1325,6 +1325,13 @@
     <string name="invalid_regex">Invalid regex</string>
     <string name="complete_required_information">Fill in all required information</string>
     <string name="export_success">export success</string>
+    <string name="export_success_with_skipped">Export succeeded, skipped %1$d chapters without cached content</string>
+    <string name="export_settings_title">Export Settings</string>
+    <string name="custom_charset">Custom charset</string>
+    <string name="not_selected">Not selected</string>
+    <string name="export_include_chapter_name">Include chapter names</string>
+    <string name="export_picture_file">Export image files</string>
+    <string name="export_books_count">Exporting %1$d book(s)</string>
     <string name="import_success">Imported</string>
     <string name="path">path</string>
     <string name="direct_link_upload_rule">Direct Link Upload Rules</string>

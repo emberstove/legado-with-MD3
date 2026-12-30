@@ -378,6 +378,25 @@ fun FileDoc.delete() {
     asDocumentFile()?.delete()
 }
 
+/** 重命名文件并返回新的 FileDoc；content:// 下通过 SAF renameTo 完成。 */
+fun FileDoc.renameTo(newName: String): FileDoc {
+    if (isContentScheme) {
+        val doc = DocumentFile.fromSingleUri(appCtx, uri)
+            ?: throw NoStackTraceException("无法重命名文件")
+        if (!doc.renameTo(newName)) {
+            throw NoStackTraceException("无法重命名文件为 $newName")
+        }
+        return FileDoc.fromDocumentFile(doc)
+    }
+    val current = File(uri.path!!)
+    val target = current.parentFile?.resolve(newName)
+        ?: throw NoStackTraceException("无法重命名文件为 $newName")
+    if (!current.renameTo(target)) {
+        throw NoStackTraceException("无法重命名文件为 $newName")
+    }
+    return FileDoc.fromFile(target)
+}
+
 fun FileDoc.checkWrite(): Boolean {
     if (!isDir) {
         throw NoStackTraceException("只能检查目录")

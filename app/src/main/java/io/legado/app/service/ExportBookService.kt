@@ -233,6 +233,7 @@ class ExportBookService : BaseService(), KoinComponent {
                 currentDefaultReplaceEnabled = exportConfig.defaultReplaceEnabled
                 currentChineseConverterType = exportConfig.chineseConverterType
                 val book = appDb.bookDao.getBook(bookUrl)
+                var skippedChapters = 0
                 try {
                     book ?: throw NoStackTraceException("获取${bookUrl}书籍出错")
                     if (!book.isImage) {
@@ -274,13 +275,17 @@ class ExportBookService : BaseService(), KoinComponent {
                             ).export(exportConfig.path, book)
                         }
                     } else {
-                        exportTxt(exportConfig.path, book)
+                        skippedChapters += exportTxt(exportConfig.path, book)
                         // Also export translation if cache exists
                         if (hasAnyTranslatedChapter(book, exportConfig.targetLanguage)) {
-                            exportTranslationTxt(exportConfig.path, book)
+                            skippedChapters += exportTranslationTxt(exportConfig.path, book)
                         }
                     }
-                    exportMsg[book.bookUrl] = getString(R.string.export_success)
+                    exportMsg[book.bookUrl] = if (skippedChapters > 0) {
+                        getString(R.string.export_success_with_skipped, skippedChapters)
+                    } else {
+                        getString(R.string.export_success)
+                    }
                 } catch (e: Throwable) {
                     ensureActive()
                     exportMsg[bookUrl] = e.localizedMessage ?: "ERROR"
@@ -307,9 +312,10 @@ class ExportBookService : BaseService(), KoinComponent {
         }
     }
 
-    private suspend fun exportTxt(path: String, book: Book) {
+    private suspend fun exportTxt(path: String, book: Book): Int {
         exportMsg.remove(book.bookUrl)
         notifyExportBookChanged(book.bookUrl)
+        val skipped = java.util.concurrent.atomic.AtomicInteger(0)
         BookTxtExporter.export(
             book = book,
             dirPath = path,
@@ -320,12 +326,16 @@ class ExportBookService : BaseService(), KoinComponent {
                 notifyExportBookChanged(book.bookUrl)
                 exportProgress[book.bookUrl] = completed
             },
+            skipMissingContent = true,
+            onSkip = { skipped.incrementAndGet() },
         )
+        return skipped.get()
     }
 
-    private suspend fun exportTranslationTxt(path: String, book: Book) {
+    private suspend fun exportTranslationTxt(path: String, book: Book): Int {
         val targetLanguage = currentTargetLanguage
         val originalFileName = book.getExportFileName("txt", currentExportSettings.bookExportFileName)
+        val skipped = java.util.concurrent.atomic.AtomicInteger(0)
         BookTxtExporter.export(
             book = book,
             dirPath = path,
@@ -339,7 +349,10 @@ class ExportBookService : BaseService(), KoinComponent {
             fileNameOverride = getTranslatedFileName(originalFileName, targetLanguage),
             exportPictures = false,
             uploadWebDav = false,
+            skipMissingContent = true,
+            onSkip = { skipped.incrementAndGet() },
         )
+        return skipped.get()
     }
 
     /**

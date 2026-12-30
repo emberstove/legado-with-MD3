@@ -175,6 +175,8 @@ class LocalFilePickerState internal constructor(private val context: Context) {
 
     internal fun dismiss() {
         visible = false
+        request = null
+        onPicked = null
     }
 
     internal fun onPicked(files: List<File>) {

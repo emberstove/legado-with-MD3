@@ -54,14 +54,19 @@ internal object FilePickerMode {
         }
         val path = if (raw.startsWith("file://")) Uri.parse(raw).path else raw
         val root = Environment.getExternalStorageDirectory().absolutePath
-        val relative = path?.removePrefix(root)?.trimStart('/') ?: return null
+        // 非外部存储路径（如应用私有目录）不能拼成 primary: 的 tree URI，否则 DocumentsUI 打不开
+        if (path.isNullOrEmpty() || !path.startsWith(root)) return null
+        val relative = path.removePrefix(root).trimStart('/')
+        if (relative.isEmpty()) return null
         val encoded = Uri.encode("primary:$relative", "/")
         return Uri.parse("content://com.android.externalstorage.documents/tree/$encoded")
     }
 
     fun resolveFile(context: Context, uri: Uri): File? {
         val path = if (uri.scheme == "file") uri.path else RealPathUtil.getPath(context, uri)
-        return path?.let(::File)?.takeIf { it.exists() || it.parentFile != null }
+        val file = path?.let(::File) ?: return null
+        // 打开模式下文件应已存在；保存模式下目标文件尚未创建，但父目录必须存在
+        return file.takeIf { it.exists() || it.parentFile?.isDirectory == true }
     }
 
     fun resolveDir(context: Context, uri: Uri): File? {

@@ -58,7 +58,6 @@ fun ConvertToLocalBookSheet(
         },
         onExport = onConfirm,
         title = stringResource(R.string.convert_to_local_book),
-        settingsTitle = "导出设置",
         exportText = stringResource(R.string.convert_to_local_book),
         exportIcon = Icons.Default.Upload,
         options = BookExportOption.TXT_ONLY,

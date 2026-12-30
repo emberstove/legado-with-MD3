@@ -155,6 +155,7 @@ class LocalFolderPickerState internal constructor(private val context: Context) 
 
     internal fun dismiss() {
         visible = false
+        onPicked = null
     }
 
     internal fun onFolderSelected(dir: File) {

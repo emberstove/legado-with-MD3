@@ -1285,6 +1285,13 @@
     <string name="sort_by_respondTime">响应时间排序</string>
     <string name="respondTime">响应时间：%1$d ms</string>
     <string name="export_success">导出成功</string>
+    <string name="export_success_with_skipped">导出成功，已跳过 %1$d 个无缓存章节</string>
+    <string name="export_settings_title">导出设置</string>
+    <string name="custom_charset">自定义字符集</string>
+    <string name="not_selected">未选择</string>
+    <string name="export_include_chapter_name">导出包含章节名</string>
+    <string name="export_picture_file">导出插图文件</string>
+    <string name="export_books_count">本次导出（%1$d 本）</string>
     <string name="import_success">导入成功</string>
     <string name="path">路径</string>
     <string name="direct_link_upload_rule">直链上传规则</string>

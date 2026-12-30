@@ -23,6 +23,7 @@ import io.legado.app.utils.delete
 import io.legado.app.utils.find
 import io.legado.app.utils.mapAsync
 import io.legado.app.utils.openOutputStream
+import io.legado.app.utils.renameTo
 import io.legado.app.utils.writeFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectIndexed
@@ -55,11 +56,17 @@ object BookTxtExporter {
         fileNameOverride: String? = null,
         exportPictures: Boolean = settings.exportPictureFile,
         uploadWebDav: Boolean = settings.exportToWebDav,
+        /** 书架导出只读缓存，缺缓存章节跳过而不写出字面量 "null"；转化流程保持 false，缺正文即中止。 */
+        skipMissingContent: Boolean = false,
+        onSkip: suspend (chapter: BookChapter) -> Unit = {},
     ): Uri = withContext(Dispatchers.IO) {
         val fileDoc = FileDoc.fromDir(dirPath)
         val filename = fileNameOverride ?: book.getExportFileName("txt", settings.bookExportFileName)
-        fileDoc.find(filename)?.delete()
-        val bookDoc = fileDoc.createFileIfNotExist(filename)
+        // 先写同目录临时文件，全部章节写出成功后再替换目标文件；
+        // 避免中途异常把已有同名文件删掉且新文件未成，造成不可恢复的数据丢失。
+        val existing = fileDoc.find(filename)
+        val tmpName = "$filename.tmp.${System.currentTimeMillis()}.${(1000..9999).random()}"
+        var bookDoc = fileDoc.createFileIfNotExist(tmpName)
         val charset = runCatching { Charset.forName(settings.exportCharset) }
             .getOrDefault(Charsets.UTF_8)
         val useReplace = settings.exportUseReplace &&
@@ -82,6 +89,10 @@ object BookTxtExporter {
                 flow { chapters.forEach { emit(it) } }
                     .mapAsync(threads) { chapter ->
                         val content = contentProvider(chapter)
+                        if (content == null && skipMissingContent && !chapter.isVolume) {
+                            onSkip(chapter)
+                            return@mapAsync null
+                        }
                         val processed = MixedContentSegments.toPlainText(
                             contentProcessor.getContent(
                                 book,
@@ -117,29 +128,34 @@ object BookTxtExporter {
                         } else null
                         Pair("\n\n$processed", srcList)
                     }.collectIndexed { index, result ->
-                        bw.write(result.first)
-                        result.second?.forEach { src ->
-                            val vFile = BookHelp.getImage(book, src.chapter, src.src)
-                            if (vFile.exists()) {
-                                fileDoc.createFileIfNotExist(
-                                    "${src.index}-${MD5Utils.md5Encode16(src.src)}.jpg",
-                                    subDirs = arrayOf(
-                                        "${book.name}_${book.author}",
-                                        "images",
-                                        src.chapter.title,
-                                    ),
-                                ).writeFile(vFile)
+                        if (result != null) {
+                            bw.write(result.first)
+                            result.second?.forEach { src ->
+                                val vFile = BookHelp.getImage(book, src.chapter, src.src)
+                                if (vFile.exists()) {
+                                    fileDoc.createFileIfNotExist(
+                                        "${src.index}-${MD5Utils.md5Encode16(src.src)}.jpg",
+                                        subDirs = arrayOf(
+                                            "${book.name}_${book.author}",
+                                            "images",
+                                            src.chapter.title,
+                                        ),
+                                    ).writeFile(vFile)
+                                }
                             }
                         }
                         onProgress(index + 1, chapters.size)
                     }
             }
-            if (uploadWebDav) {
-                AppWebDav.exportWebDav(bookDoc.uri, filename)
-            }
+            existing?.delete()
+            bookDoc = bookDoc.renameTo(filename)
         } catch (e: Throwable) {
             runCatching { bookDoc.delete() }
             throw e
+        }
+        // WebDav 上传失败不应删除已成功写出的本地文件
+        if (uploadWebDav) {
+            AppWebDav.exportWebDav(bookDoc.uri, filename)
         }
         bookDoc.uri
     }

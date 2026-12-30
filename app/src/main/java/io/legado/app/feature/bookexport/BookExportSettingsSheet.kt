@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +92,7 @@ fun BookExportSettingsSheet(
     onPickFolder: () -> Unit,
     onExport: () -> Unit,
     title: String = stringResource(R.string.export),
-    settingsTitle: String = "导出设置",
+    settingsTitle: String = stringResource(R.string.export_settings_title),
     exportText: String = stringResource(R.string.export),
     exportIcon: ImageVector = Icons.Default.Upload,
     options: Set<BookExportOption> = BookExportOption.ALL,
@@ -104,6 +105,14 @@ fun BookExportSettingsSheet(
     var showCharsetDialog by remember { mutableStateOf(false) }
     var exportFileNameInput by remember { mutableStateOf(config.bookExportFileName.orEmpty()) }
     var exportCharsetInput by remember { mutableStateOf(config.exportCharset) }
+
+    LaunchedEffect(show) {
+        if (!show) {
+            showSettings = initialShowSettings
+            showExportFileNameDialog = false
+            showCharsetDialog = false
+        }
+    }
 
     val exportTypes = remember { arrayListOf("txt", "epub") }
     val commonCharsets = remember { listOf("UTF-8", "GBK", "GB2312", "GB18030", "Big5", "UTF-16") }
@@ -180,7 +189,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.CustomCharset)) {
                         item {
                             TinyClickableSettingItem(
-                                title = "自定义字符集",
+                                title = stringResource(R.string.custom_charset),
                                 description = config.exportCharset,
                                 onClick = {
                                     exportCharsetInput = config.exportCharset
@@ -193,7 +202,7 @@ fun BookExportSettingsSheet(
                         item {
                             TinyClickableSettingItem(
                                 title = exportFolderText,
-                                description = folderPath ?: "未选择",
+                                description = folderPath ?: stringResource(R.string.not_selected),
                                 onClick = onPickFolder,
                             )
                         }
@@ -213,7 +222,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.UseReplace)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "替换净化",
+                                title = stringResource(R.string.replace_purify),
                                 checked = config.exportUseReplace,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(exportUseReplace = it))
@@ -224,7 +233,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.CustomExport)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "自定义导出",
+                                title = stringResource(R.string.custom_export),
                                 checked = config.enableCustomExport,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(enableCustomExport = it))
@@ -235,7 +244,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.ChapterName)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "导出包含章节名",
+                                title = stringResource(R.string.export_include_chapter_name),
                                 checked = !config.exportNoChapterName,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(exportNoChapterName = !it))
@@ -246,7 +255,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.WebDav)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "导出到WebDav",
+                                title = stringResource(R.string.export_to_web_dav),
                                 checked = config.exportToWebDav,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(exportToWebDav = it))
@@ -257,7 +266,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.PictureFile)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "导出插图文件",
+                                title = stringResource(R.string.export_picture_file),
                                 checked = config.exportPictureFile,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(exportPictureFile = it))
@@ -268,7 +277,7 @@ fun BookExportSettingsSheet(
                     if (hasTextBooks && options.contains(BookExportOption.ParallelExport)) {
                         item {
                             TinySwitchSettingItem(
-                                title = "并行导出",
+                                title = stringResource(R.string.parallel_export_book),
                                 checked = config.parallelExportBook,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(parallelExportBook = it))
@@ -311,7 +320,7 @@ fun BookExportSettingsSheet(
                     }
                     if (showBookList) {
                         AppText(
-                            text = "本次导出（${books.size} 本）",
+                            text = stringResource(R.string.export_books_count, books.size),
                             style = LegadoTheme.typography.titleSmallEmphasized,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
