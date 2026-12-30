@@ -203,7 +203,7 @@ class ReadBookLoadDelegate(
             return@suspendSection
         }
         if (!explicitStart && (ReadBook.chapterSize == 0 || book.isLocalModified()) &&
-            !loadChapterListAwait(book)
+            !loadChapterListAwait(book, reloadContent = false)
         ) {
             return@suspendSection
         }
@@ -298,12 +298,15 @@ class ReadBookLoadDelegate(
         }
     }
 
-    private suspend fun loadChapterListAwait(book: Book): Boolean {
+    private suspend fun loadChapterListAwait(
+        book: Book,
+        reloadContent: Boolean = true,
+    ): Boolean {
         if (book.isLocal) {
             kotlin.runCatching {
                 LocalBook.getChapterList(book).let {
                     bookRepository.replaceChaptersAndUpdateBook(book, it)
-                    ReadBook.onChapterListUpdated(book)
+                    ReadBook.onChapterListUpdated(book, reloadContent = reloadContent)
                 }
                 return true
             }.onFailure {
@@ -336,7 +339,7 @@ class ReadBookLoadDelegate(
                         }
                         bookRepository.deleteChaptersByBook(oldBook.bookUrl)
                         bookRepository.insertChapters(*cList.toTypedArray())
-                        ReadBook.onChapterListUpdated(book, oldBook.bookUrl)
+                        ReadBook.onChapterListUpdated(book, oldBook.bookUrl, reloadContent)
                         return true
                     }.onFailure {
                         coroutineContext.ensureActive()

@@ -2287,8 +2287,16 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
-    /** [previousBookUrl] 是换源或目录规则改写 URL 前的副本标识。 */
-    fun onChapterListUpdated(newBook: Book, previousBookUrl: String = newBook.bookUrl) {
+    /**
+     * [previousBookUrl] 是换源或目录规则改写 URL 前的副本标识。
+     * [reloadContent] 为 false 时只更新目录与会话状态，由开书流程紧接着的
+     * loadInitialContent 统一装载正文，避免首次打开本地书时同一章被并发加载两遍。
+     */
+    fun onChapterListUpdated(
+        newBook: Book,
+        previousBookUrl: String = newBook.bookUrl,
+        reloadContent: Boolean = true,
+    ) {
         // 目录规则也可能直接修改阅读器已持有的 Book 实例。
         if (isCurrentBook(previousBookUrl) || book === newBook) {
             // 本地 TXT 改目录规则后，旧目录中的章节序号已经不再能表示同一段正文。
@@ -2326,7 +2334,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             }
             requestWholeBookPageEstimate()
             publishSnapshot()
-            if (callBack == null) {
+            if (callBack == null || !reloadContent) {
                 return
             } else {
                 loadContent(true)

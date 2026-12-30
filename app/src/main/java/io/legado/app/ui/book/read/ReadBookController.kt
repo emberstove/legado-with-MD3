@@ -1156,14 +1156,26 @@ class ReadBookController(
      */
     private fun publishStreamedReaderWindow(chapterIndex: Int) {
         val currentIndex = directReaderPageIndex
-        val index = if (chapterIndex == ReadBook.durChapterIndex) {
+        val currentPageId = currentIndex?.let { directReaderPages.getOrNull(it)?.id }
+        val index = if (chapterIndex == ReadBook.durChapterIndex &&
+            readerInteractionStarted.value &&
+            currentPageId?.chapterIndex == chapterIndex
+        ) {
+            // 用户已经开始滑动/翻页：后台逐页流出只补页表，按页身份保持当前位置，
+            // 不再按尚未追上手势的 durChapterPos 重定位把用户拉回旧位置。
+            ReaderPageNavigator.rebasePageIndex(directReaderPages, currentPageId) ?: return
+        } else if (chapterIndex == ReadBook.durChapterIndex) {
             ReaderPageNavigator.locateReadyPage(
                 directReaderPages,
                 chapterIndex,
                 ReadBook.durChapterPos,
                 chapterStreaming = chapterIndex in directReaderStreamingChapters,
             ) ?: return
-        } else currentIndex ?: return
+        } else {
+            currentPageId?.let { ReaderPageNavigator.rebasePageIndex(directReaderPages, it) }
+                ?: currentIndex
+                ?: return
+        }
         publishDirectReaderWindow(index)
     }
 
@@ -1898,12 +1910,18 @@ class ReadBookController(
                 directReaderPages.groupingBy { it.id.chapterIndex }.eachCount()
             // 邻章或已经读过的章节可能晚于当前章完成排版，不能用任务的 chapterIndex
             // 回拉可见页。当前章尚未排好时按页 ID 保留旧页，前章页数变化会使旧下标失效。
-            directReaderPageIndex = ReaderPageNavigator.locateAfterPagination(
+            val positionedByProgress = ReaderPageNavigator.locateAfterPagination(
                 pages = directReaderPages,
                 chapterIndex = ReadBook.durChapterIndex,
                 chapterPosition = ReadBook.durChapterPos,
                 previousPageId = previousPageId,
             )
+            // 用户已开始阅读后，后台排版批次完成只刷新页表：按页身份保持当前可见页，
+            // 避免用尚未追上手势的 durChapterPos 把阅读位置抢回旧处。
+            directReaderPageIndex = if (readerInteractionStarted.value) {
+                previousPageId?.let { ReaderPageNavigator.rebasePageIndex(directReaderPages, it) }
+                    ?: positionedByProgress
+            } else positionedByProgress
             publishWindowReaderPaginationSnapshots(paginationGeneration)
             directReaderPageIndex?.let(::publishDirectReaderWindow)
         }
