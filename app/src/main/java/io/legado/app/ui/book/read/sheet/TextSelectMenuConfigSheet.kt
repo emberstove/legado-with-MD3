@@ -1,8 +1,6 @@
 package io.legado.app.ui.book.read.sheet
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -186,13 +184,8 @@ fun TextSelectMenuConfigSheet(
                             animateItemModifier = stableReorderItemAnimation(),
                         ) { isDragging ->
                             val reorderScope = this
-                            val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 4.dp else 0.dp,
-                                animationSpec = tween(durationMillis = 120),
-                                label = "dragElevation",
-                            )
                             NormalCard(
-                                elevation = elevation,
+                                elevation = if (isDragging) 4.dp else 0.dp,
                                 cornerRadius = 12.dp,
                                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
                             ) {
@@ -248,13 +241,8 @@ fun TextSelectMenuConfigSheet(
                             animateItemModifier = stableReorderItemAnimation(),
                         ) { isDragging ->
                             val reorderScope = this
-                            val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 4.dp else 0.dp,
-                                animationSpec = tween(durationMillis = 120),
-                                label = "dragElevation",
-                            )
                             NormalCard(
-                                elevation = elevation,
+                                elevation = if (isDragging) 4.dp else 0.dp,
                                 cornerRadius = 12.dp,
                                 containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
                             ) {
