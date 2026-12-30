@@ -3253,13 +3253,12 @@ fun ReaderBackgroundSurface(
     backgroundImage: Drawable?,
     backgroundImageAlpha: Float,
     modifier: Modifier,
-    animateAppearance: Boolean = false,
 ) {
     val isolatedBackgroundImage = remember(backgroundImage) { backgroundImage?.isolatedCopy() }
     val targetAlpha = if (isolatedBackgroundImage == null) 0f else backgroundImageAlpha
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = if (animateAppearance) tween(180) else snap(),
+        animationSpec = snap(),
         label = "readerBackgroundAlpha",
     )
     Canvas(modifier) {

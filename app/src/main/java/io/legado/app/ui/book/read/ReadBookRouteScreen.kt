@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
@@ -684,15 +685,13 @@ fun ReadBookRouteScreen(
                     backgroundImage = readerBackground.drawable,
                     backgroundImageAlpha = readerBackgroundAlpha(state.styleConfig.bgAlpha),
                     modifier = Modifier.fillMaxSize(),
-                    animateAppearance = true,
                 )
                 ReaderPerfTrace.marker("compose.background.end")
             }
             AnimatedVisibility(
                 visible = readerCanvasVisible,
-                // 与共享转场 140ms、导航场景 140ms 对齐：正文随「板子」一起到位，
-                // 不再出现板子已展开而文字还在慢慢浮现的空板闪烁；退出淡出保持原样。
-                enter = fadeIn(animationSpec = tween(180)),
+                // 进入不做淡入：首个可读页就绪即刻显示；退出淡出保持原样。
+                enter = EnterTransition.None,
                 exit = fadeOut(animationSpec = tween(450)),
             ) {
                 ReaderPerfTrace.marker("compose.canvas.begin")
