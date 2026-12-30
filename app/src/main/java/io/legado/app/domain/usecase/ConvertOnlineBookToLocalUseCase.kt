@@ -13,12 +13,14 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.feature.bookexport.BOOK_EXPORT_PATH_KEY
 import io.legado.app.feature.bookexport.BookTxtExporter
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.getExportFileName
 import io.legado.app.help.book.isLocal
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.ACache
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.checkWrite
+import io.legado.app.utils.find
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
@@ -74,6 +76,15 @@ class ConvertOnlineBookToLocalUseCase(
                     ?.takeIf { it.isNotBlank() && runCatching { FileDoc.fromDir(it).checkWrite() }.getOrDefault(false) }
                     ?: File(appCtx.filesDir, "online_to_local").apply { mkdirs() }.absolutePath
 
+                // 必须在写出前查重：共享导出引擎会删除同名文件再重建，若等到入库阶段才查重，
+                // 会先把书架里已有本地书的文件覆盖成半成品，再报冲突且原文件无法恢复。
+                val fileName = book.getExportFileName("txt", settings.bookExportFileName)
+                if (appDb.bookDao.hasFile(fileName) || FileDoc.fromDir(exportDir).find(fileName) != null) {
+                    throw IllegalStateException(
+                        appCtx.getString(R.string.convert_to_local_book_file_conflict, fileName),
+                    )
+                }
+
                 val targetUri = BookTxtExporter.export(
                     book = book,
                     dirPath = exportDir,
@@ -85,7 +96,7 @@ class ConvertOnlineBookToLocalUseCase(
                             cached
                         } else {
                             try {
-                                withTimeout(CONVERT_CHAPTER_TIMEOUT_MS) {
+                                val fetched = withTimeout(CONVERT_CHAPTER_TIMEOUT_MS) {
                                     WebBook.getChapterContentResult(
                                         bookSource = source,
                                         book = book,
@@ -93,6 +104,17 @@ class ConvertOnlineBookToLocalUseCase(
                                         maxAttempts = 1,
                                     ).content
                                 }
+                                // 共享导出引擎在正文为 null 时会写出字面量 "null"，
+                                // 转化必须中止，避免把缺正文的残次文件入库或覆盖已有文件。
+                                if (fetched.isNullOrBlank() && !chapter.isVolume) {
+                                    throw IllegalStateException(
+                                        appCtx.getString(
+                                            R.string.convert_to_local_book_chapter_empty,
+                                            chapter.title,
+                                        ),
+                                    )
+                                }
+                                fetched
                             } catch (e: TimeoutCancellationException) {
                                 throw IllegalStateException(
                                     appCtx.getString(

@@ -2013,6 +2013,8 @@
     <string name="convert_to_local_book_no_chapters">Empty contents; cannot convert</string>
     <string name="convert_to_local_book_no_content">No text generated; cannot convert</string>
     <string name="convert_to_local_book_chapter_timeout">Timed out fetching %1$s</string>
+    <string name="convert_to_local_book_file_conflict">A local book with the same file name \"%1$s\" already exists; the original online book was kept</string>
+    <string name="convert_to_local_book_chapter_empty">No text fetched for \"%1$s\"; conversion stopped to avoid a broken local book</string>
     <string name="convert_to_local_book_location">Save location</string>
     <string name="convert_to_local_book_location_default">In-app (default)</string>
     <string name="convert_to_local_book_location_reset">Use default</string>

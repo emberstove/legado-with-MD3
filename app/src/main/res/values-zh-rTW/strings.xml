@@ -810,6 +810,8 @@
     <string name="local_file_picker_overwrite_title">檔案已存在</string>
     <string name="local_file_picker_overwrite_message">是否覆寫「%1$s」？</string>
     <string name="convert_to_local_book_location_setting_title">書籍導出資料夾</string>
+    <string name="convert_to_local_book_file_conflict">書架中已存在同名本地書「%1$s」，為避免覆蓋，原線上書已保留</string>
+    <string name="convert_to_local_book_chapter_empty">「%1$s」未抓取到正文，已中止轉換以避免產生殘缺本地書</string>
     <string name="sys_file_picker_multi">系統多選檔案</string>
     <string name="use_local_file_picker_title">使用應用內檔案選擇器</string>
     <string name="use_local_file_picker_summary">開啟後在應用內按真實目錄瀏覽（需授予「所有檔案存取權限」）；關閉則使用系統檔案選擇器</string>

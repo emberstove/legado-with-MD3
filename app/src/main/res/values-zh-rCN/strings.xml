@@ -1957,6 +1957,8 @@
     <string name="convert_to_local_book_no_chapters">目录为空，无法转换</string>
     <string name="convert_to_local_book_no_content">未生成正文，无法转换</string>
     <string name="convert_to_local_book_chapter_timeout">「%1$s」抓取超时</string>
+    <string name="convert_to_local_book_file_conflict">书架中已存在同名本地书「%1$s」，为避免覆盖，原在线书已保留</string>
+    <string name="convert_to_local_book_chapter_empty">「%1$s」未抓取到正文，已中止转换以避免生成残缺本地书</string>
     <string name="convert_to_local_book_location">保存位置</string>
     <string name="convert_to_local_book_location_default">应用内（默认）</string>
     <string name="convert_to_local_book_location_reset">恢复默认</string>
