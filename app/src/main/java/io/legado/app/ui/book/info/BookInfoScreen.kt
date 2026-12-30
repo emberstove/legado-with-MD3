@@ -1871,15 +1871,9 @@ private fun BookInfoIntro(
 ) {
     val context = LocalContext.current
     val content = remember(intro) { parseBookInfoIntro(intro) }
-    if (content == null) {
-        AnimatedTextLine(
-            text = stringResource(R.string.intro_show_null),
-            style = LegadoTheme.typography.bodyMedium,
-        )
-        return
-    }
     val copyIntroLabel = stringResource(R.string.copy_intro)
     val replaceIntroLabel = stringResource(R.string.replace)
+    // 空简介时也要保留「替换」「复制」入口，否则无法给空简介书籍粘贴简介
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1915,6 +1909,13 @@ private fun BookInfoIntro(
             text = copyIntroLabel,
             contentDescription = copyIntroLabel,
         )
+    }
+    if (content == null) {
+        AnimatedTextLine(
+            text = stringResource(R.string.intro_show_null),
+            style = LegadoTheme.typography.bodyMedium,
+        )
+        return
     }
     when (val c = content) {
         is BookInfoIntroContent.Web -> BookInfoWebIntro(

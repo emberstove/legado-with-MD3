@@ -1,5 +1,6 @@
 package io.legado.app.help.config
 
+import android.net.Uri
 import androidx.annotation.Keep
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -48,20 +49,7 @@ object ThemeImportExport {
         )
 
         assetPaths.forEach { (key, path) ->
-            if (!path.isNullOrBlank()) {
-                try {
-                    val file = if (path.startsWith("content://")) {
-                        null // TODO: 处理 content uri
-                    } else {
-                        File(path)
-                    }
-                    if (file?.exists() == true) {
-                        assets[key] = EncoderUtils.base64Encode(file.readBytes())
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
+            readAssetBytes(path)?.let { assets[key] = EncoderUtils.base64Encode(it) }
         }
 
         // 处理封面图集（可能包含多个逗号分隔的路径）
@@ -78,19 +66,25 @@ object ThemeImportExport {
         if (paths.isNullOrBlank()) return
         val pathList = paths.split(",").filter { it.isNotBlank() }
         pathList.forEachIndexed { index, path ->
-            try {
-                val file = if (path.startsWith("content://")) {
-                    null
-                } else {
-                    File(path)
-                }
-                if (file?.exists() == true) {
-                    val key = if (pathList.size == 1) keyPrefix else "${keyPrefix}_$index"
-                    assets[key] = EncoderUtils.base64Encode(file.readBytes())
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
+            readAssetBytes(path)?.let { bytes ->
+                val key = if (pathList.size == 1) keyPrefix else "${keyPrefix}_$index"
+                assets[key] = EncoderUtils.base64Encode(bytes)
             }
+        }
+    }
+
+    /** 读取主题资源字节，兼容 SAF 返回的 content:// 路径 */
+    private fun readAssetBytes(path: String?): ByteArray? {
+        if (path.isNullOrBlank()) return null
+        return try {
+            if (path.startsWith("content://")) {
+                appCtx.contentResolver.openInputStream(Uri.parse(path))?.use { it.readBytes() }
+            } else {
+                File(path).takeIf { it.exists() }?.readBytes()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 

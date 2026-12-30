@@ -429,19 +429,20 @@ fun TocScreen(
         )
     }
 
-    var hasAutoScrolled by rememberSaveable { mutableStateOf(false) }
+    var lastAutoScrollKey by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(state.items, book) {
-        if (!hasAutoScrolled && state.items.isNotEmpty() && book != null) {
+    LaunchedEffect(state.items, book?.bookUrl, book?.durChapterIndex) {
+        val autoScrollKey = "${book?.bookUrl.orEmpty()}#${book?.durChapterIndex}"
+        if (state.items.isNotEmpty() && book != null && lastAutoScrollKey != autoScrollKey) {
             val durIndex = book.durChapterIndex
             val targetIndex = state.items.indexOfFirst { it.id == durIndex || it.isDur }
             if (targetIndex != -1) {
-                delay(100) 
+                delay(100)
                 listState.scrollToItem(
                     index = targetIndex,
                     scrollOffset = -offset
                 )
-                hasAutoScrolled = true
+                lastAutoScrollKey = autoScrollKey
             }
         }
     }

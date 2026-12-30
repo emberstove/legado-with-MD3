@@ -147,8 +147,14 @@ object BookTxtExporter {
                         onProgress(index + 1, chapters.size)
                     }
             }
-            existing?.delete()
-            bookDoc = bookDoc.renameTo(filename)
+            // 先尝试改名；仅当目标已存在导致改名失败时才删旧目标重试，
+            // 避免先删旧文件后改名失败造成旧文件丢失。
+            runCatching { bookDoc.renameTo(filename) }
+                .onSuccess { bookDoc = it }
+                .onFailure {
+                    existing?.delete()
+                    bookDoc = bookDoc.renameTo(filename)
+                }
         } catch (e: Throwable) {
             runCatching { bookDoc.delete() }
             throw e
