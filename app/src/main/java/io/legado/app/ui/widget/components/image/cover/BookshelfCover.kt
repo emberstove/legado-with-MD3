@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,7 +59,7 @@ fun BookshelfCover(
     onImageLoaded: ((Image) -> Unit)? = null,
     /** 盖在封面上的叠加层（遮罩/点阵/锁标），必须渲染在共享节点内部 */
     overlayContent: (@Composable BoxScope.() -> Unit)? = null,
-    /** 右上角自定义覆盖入口（如书籍详情按钮）；存在时未读角标自动左移避让 */
+    /** 右上角自定义覆盖入口（如书籍详情热区） */
     topEndOverlay: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier = modifier) {
@@ -121,13 +120,7 @@ fun BookshelfCover(
                 iconSize = 12.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(
-                        if (topEndOverlay != null) {
-                            PaddingValues(start = 2.dp, top = 2.dp, end = 36.dp, bottom = 2.dp)
-                        } else {
-                            PaddingValues(2.dp)
-                        }
-                    )
+                    .padding(2.dp)
                     .then(overlayModifier)
                     .graphicsLayer {
                         alpha =

@@ -356,7 +356,7 @@ fun MainActivity.mainEntryProvider(
             },
             onConvertedToLocal = { newBookUrl ->
                 closeBookPage(backStack, route, BookPageResult.BookDeleted)
-                onNavigateToRoute(MainRouteToc(newBookUrl))
+                onNavigateToRoute(MainRouteBookInfo(null, null, newBookUrl))
             },
         )
     }
@@ -1054,7 +1054,7 @@ fun MainActivity.mainEntryProvider(
                 onOpenToc = { bookUrl, page -> onNavigateToRoute(MainRouteToc(bookUrl, page)) },
                 onConvertedToLocal = { newBookUrl ->
                     closeBookPage(backStack, route, BookPageResult.BookDeleted)
-                    onNavigateToRoute(MainRouteToc(newBookUrl))
+                    onNavigateToRoute(MainRouteBookInfo(null, null, newBookUrl))
                 },
                 onOpenTocRulePreview = { bookUrl, tocRegex ->
                     onNavigateToRoute(
@@ -1557,7 +1557,7 @@ fun MainActivity.mainEntryProvider(
             },
             onConvertedToLocal = { newBookUrl ->
                 closeBookPage(backStack, route, BookPageResult.BookDeleted)
-                onNavigateToRoute(MainRouteToc(newBookUrl))
+                onNavigateToRoute(MainRouteBookInfo(null, null, newBookUrl))
             },
             onOpenInfoEdit = { onNavigateToRoute(MainRouteBookInfoEdit(it)) },
             onBack = {
